@@ -20,6 +20,12 @@ public sealed class Srv_Parametro : ISrv_Parametro
         catch (Exception ex) { _logger.LogError(ex, "PARAMETRO_LISTAR ERROR"); return Result<List<Dto_Parametro>>.Fail(ex.Message); }
     }
 
+    public async Task<string?> ValorAsync(string clave, CancellationToken ct = default)
+    {
+        var r = await ListarAsync(ct).ConfigureAwait(false);
+        return r.Success ? r.Data?.FirstOrDefault(x => x.Clave == clave)?.Valor : null;
+    }
+
     public async Task<bool> PlacaObligatoriaAsync(CancellationToken ct = default)
     {
         var r = await ListarAsync(ct).ConfigureAwait(false);

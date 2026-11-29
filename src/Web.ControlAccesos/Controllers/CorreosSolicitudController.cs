@@ -22,7 +22,7 @@ public sealed class CorreosSolicitudController : Controller
     public CorreosSolicitudController(ISrv_Correo correos, ISrv_Solicitud sol) { _correos = correos; _sol = sol; }
 
     /// <summary>Sugerencias para «Correos adicionales» (las mismas de «Correos en copia»): solo para quienes ya las usan al solicitar o decidir.</summary>
-    [HttpGet, ExigirPermiso("PER_CAF_SOLICITUD_PROPIA", "PER_CAF_PROVEEDOR_SOLICITAR", "PER_CAF_SOLICITUD_APROBAR", "PER_CAF_SOLICITUD_VER_TODAS")]
+    [HttpGet, ExigirPermiso("PER_CAF_SOLICITUD_PROPIA", "PER_CAF_PROVEEDOR_SOLICITAR", "PER_CAF_DESPACHO_SOLICITAR", "PER_CAF_SOLICITUD_APROBAR", "PER_CAF_SOLICITUD_VER_TODAS")]
     public async Task<IActionResult> Sugerir(string? q, CancellationToken ct)
     {
         var r = await _sol.CorreosSugerirAsync(q, ct);

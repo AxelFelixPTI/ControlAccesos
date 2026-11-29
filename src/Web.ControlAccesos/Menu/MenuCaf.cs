@@ -18,8 +18,8 @@ public sealed class MenuCaf
 
     private static readonly EntradaMenu[] Todas =
     {
-        new("Mis solicitudes",            "Solicitante",    new[] { "PER_CAF_SOLICITUD_PROPIA", "PER_CAF_PROVEEDOR_SOLICITAR" }, true, "Solicitudes", "Index"),
-        new("Nueva solicitud",            "Solicitante",    new[] { "PER_CAF_SOLICITUD_PROPIA", "PER_CAF_PROVEEDOR_SOLICITAR" }, true, "Solicitudes", "Nueva"),
+        new("Mis solicitudes",            "Solicitante",    new[] { "PER_CAF_SOLICITUD_PROPIA", "PER_CAF_PROVEEDOR_SOLICITAR", "PER_CAF_DESPACHO_SOLICITAR" }, true, "Solicitudes", "Index"),
+        new("Nueva solicitud",            "Solicitante",    new[] { "PER_CAF_SOLICITUD_PROPIA", "PER_CAF_PROVEEDOR_SOLICITAR", "PER_CAF_DESPACHO_SOLICITAR" }, true, "Solicitudes", "Nueva"),
         new("Solicitudes",                "Coordinador",    new[] { "PER_CAF_SOLICITUD_APROBAR", "PER_CAF_SOLICITUD_VER_TODAS" }, true, "Coordinacion", "Index"),
         new("Desviaciones",               "Coordinador",    new[] { "PER_CAF_DESVIACION_CONFORMIDAD" }, true, "Desviaciones", "Index"),
         new("Incidencias", "Coordinador", new[] { "PER_CAF_INCIDENCIA_DECIDIR" }, true, "Incidencias", "Index"),
@@ -31,7 +31,7 @@ public sealed class MenuCaf
         // Misma pantalla que la del Coordinador; quien puede decidir la ve en su grupo y no se repite en Vigilancia.
         new("Incidencias", "Vigilancia", new[] { "PER_CAF_INCIDENCIA_REGISTRAR" }, true, "Incidencias", "Index", new[] { "PER_CAF_INCIDENCIA_DECIDIR" }),
         // Calendario de entregas de proveedores: lo ven todos los que tienen alguna licencia de proveedores (solo lectura); Almacén además actúa.
-        new("Entregas de proveedores",    "Proveedores",    new[] { "PER_CAF_PROVEEDOR_DASHBOARD" }, true, "Proveedores", "Index"),
+        new("Entregas",                  "Proveedores",    new[] { "PER_CAF_PROVEEDOR_DASHBOARD", "PER_CAF_DESPACHO_DASHBOARD" }, true, "Proveedores", "Index"),
         // D-265/D-272: documentos de ingreso. Vigilancia los sube (y consulta); quien tiene la licencia «Consultar documentos de ingreso» (por defecto los coordinadores) solo los consulta. Almacén no tiene acceso.
         new("Documentos de ingreso",      "Vigilancia",     new[] { "PER_CAF_PORTERIA_REGISTRAR" }, true, "DocumentosIngreso", "Index"),
         new("Documentos de ingreso",      "Coordinador",    new[] { "PER_CAF_DOC_INGRESO_CONSULTAR" }, true, "DocumentosIngreso", "Index", new[] { "PER_CAF_PORTERIA_REGISTRAR" }),

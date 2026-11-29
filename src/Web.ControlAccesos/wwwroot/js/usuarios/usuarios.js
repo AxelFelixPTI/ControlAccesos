@@ -70,10 +70,25 @@
         selTrab.addEventListener('change', alternar); alternar();
 
         var checks = {}, roles = el('fieldset', { class: 'roles' }, [el('legend', { text: 'Roles en la sede VES *' })]);
+        // Buscador de licencias: filtra por nombre o descripción sin distinguir mayúsculas ni tildes; las marcadas siguen visibles
+        var buscar = el('input', { type: 'search', class: 'roles-buscar', placeholder: 'Buscar licencia (ej. despachos, almacén, vigilancia)…', 'aria-label': 'Buscar licencia' });
+        var sinRes = el('p', { class: 'small muted', text: 'Ninguna licencia coincide con la búsqueda.' }); sinRes.hidden = true;
+        var filas = [];
+        function norm(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+        roles.appendChild(buscar);
         op.roles.forEach(function (r) {
             var c = el('input', { type: 'checkbox' }); c.checked = !!(u && u.roles.indexOf(r.codigo) >= 0); checks[r.id] = c;
-            roles.appendChild(el('label', { class: 'chk' }, [c, el('span', {}, [el('b', { text: r.nombre }), el('span', { class: 'small muted', text: ' · ' + r.descripcion })])]));
+            var fila = el('label', { class: 'chk' }, [c, el('span', {}, [el('b', { text: r.nombre }), el('span', { class: 'small muted', text: ' · ' + r.descripcion })])]);
+            filas.push({ fila: fila, texto: norm(r.nombre + ' ' + r.descripcion), chk: c });
+            roles.appendChild(fila);
         });
+        roles.appendChild(sinRes);
+        function filtrar() {
+            var q = norm(buscar.value).trim(), hay = false;
+            filas.forEach(function (f) { var ver = !q || f.texto.indexOf(q) >= 0 || f.chk.checked; f.fila.hidden = !ver; if (ver) hay = true; });
+            sinRes.hidden = hay;
+        }
+        buscar.addEventListener('input', filtrar);
         var activo = el('input', { type: 'checkbox' }); activo.checked = u ? u.activo : true;
         var error = el('p', { class: 'field-e' });
 

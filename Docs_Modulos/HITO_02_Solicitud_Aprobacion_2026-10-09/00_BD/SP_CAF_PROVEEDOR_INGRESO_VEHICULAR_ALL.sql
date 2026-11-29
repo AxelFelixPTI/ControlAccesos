@@ -175,7 +175,7 @@ DECLARE
 BEGIN
     -- V1.0 2026-11-20
     SELECT S."ID_Catalogo_Sede" INTO lv_sede FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
-    IF lv_sede IS NULL OR "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN RETURN; END IF;
+    IF lv_sede IS NULL OR "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN RETURN; END IF;
     lv_cap := "ERP_CAF_FN_EXCLUSA_CAPACIDAD"();
     lv_res := "ERP_CAF_FN_EXCLUSA_RESERVAS"(lv_sede);
     lv_vp  := "ERP_CAF_FN_VEHICULOS_CONTAR"("HV_ID_Solicitud", 'ESPERADA') + "ERP_CAF_FN_VEHICULOS_CONTAR"("HV_ID_Solicitud", 'DENTRO') + "ERP_CAF_FN_VEHICULOS_CONTAR"("HV_ID_Solicitud", 'SALIO');
@@ -227,7 +227,7 @@ DECLARE
     lv_coord CHAR(1);
 BEGIN
     -- V1.0 2026-11-20
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Catalogo_Sede") <> 'Y' THEN RETURN; END IF;
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', NULL, "HV_ID_Catalogo_Sede") <> 'Y' THEN RETURN; END IF;
     lv_coord := "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_COORD_ALMACEN', "HV_ID_Catalogo_Sede");
     RETURN QUERY
     SELECT R."ID_Solicitud_Ingreso", R."ID_Solicitud", CAST(S."Codigo" AS VARCHAR), "ERP_CAF_FN_EMPRESAS_SOLICITUD"(R."ID_Solicitud", 'N'),
@@ -286,7 +286,7 @@ BEGIN
           JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso" AND T."Codigo" IN ('PROVEEDOR','DESPACHO')
          WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
         IF lv_n = 0 THEN "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN; END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para solicitar el ingreso vehicular.'; RETURN;
         END IF;
         SELECT COUNT(*), MAX("Activa"), MAX("Estado_Operativo") INTO lv_n, lv_act, lv_eop
@@ -358,7 +358,7 @@ BEGIN
         UPDATE "CAF_Solicitud" SET "UpdateDate" = "UpdateDate" WHERE "ID_Solicitud" = "HV_ID_Solicitud";
         SELECT S."ID_Catalogo_Sede" INTO lv_sede FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
         IF lv_sede IS NULL THEN "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud no existe.'; RETURN; END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso de Almacén.'; RETURN;
         END IF;
         SELECT COUNT(*), COALESCE(SUM(CASE WHEN V."ID_Usuario_Solicita" = "HV_UsuarioID" THEN 1 ELSE 0 END), 0) INTO lv_n, lv_mio
@@ -418,7 +418,7 @@ BEGIN
         END IF;
         SELECT S."ID_Catalogo_Sede", S."Codigo" INTO lv_sede, lv_codx FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = lv_x;
         SELECT S."Codigo" INTO lv_cody FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = lv_y;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', NULL, lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso de Almacén.'; RETURN;
         END IF;
         lv_resp := COALESCE("ERP_CAF_FN_INGRESO_VEH_RESPONSABLE"(lv_y), lv_resp_g);
@@ -476,7 +476,7 @@ BEGIN
     -- V1.0 2026-11-22 (D-263): NULL = puede liberar una plaza
     SELECT S."ID_Catalogo_Sede" INTO lv_sede FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
     IF lv_sede IS NULL THEN RETURN 'La solicitud no existe.'; END IF;
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN RETURN 'No tiene permiso de Almacén.'; END IF;
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN RETURN 'No tiene permiso de Almacén.'; END IF;
     SELECT O."Estado_Operativo", O."Activa", O."Con_Vehiculo" INTO lv_eop, lv_act, lv_modo FROM "CAF_Solicitud_Operacion" O WHERE O."ID_Solicitud" = "HV_ID_Solicitud" AND O."Eliminado" = 'N';
     IF lv_eop IS NULL OR lv_act <> 'Y' THEN RETURN 'La entrega no está programada.'; END IF;
     IF lv_modo IS DISTINCT FROM 'Y' THEN RETURN 'La entrega no usa la esclusa.'; END IF;
@@ -497,7 +497,7 @@ LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 BEGIN
     -- V1.0 2026-11-22 (D-263): entregas con ingreso vehicular y más de 1 vehículo que hoy tienen plaza(s)
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Catalogo_Sede") <> 'Y' THEN RETURN; END IF;
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', NULL, "HV_ID_Catalogo_Sede") <> 'Y' THEN RETURN; END IF;
     RETURN QUERY
     SELECT T."ID_Solicitud", "ERP_CAF_FN_PLAZAS_ENTREGA"(T."ID_Solicitud"), "ERP_CAF_FN_VEHICULOS_DECLARADOS"(T."ID_Solicitud"),
            "ERP_CAF_FN_VEHICULOS_CONTAR"(T."ID_Solicitud", 'DENTRO'),
@@ -516,7 +516,7 @@ DECLARE lv_sede BIGINT;
 BEGIN
     -- V1.0 2026-11-22 (D-263): conductores (un vehículo cada uno) con su placa y su estado; lista informativa
     SELECT S."ID_Catalogo_Sede" INTO lv_sede FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
-    IF lv_sede IS NULL OR "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN RETURN; END IF;
+    IF lv_sede IS NULL OR "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN RETURN; END IF;
     RETURN QUERY
     SELECT P."ID_Solicitud_Persona", CAST(PE."Apellido_Paterno" || ' ' || PE."Nombres" AS VARCHAR), CAST(T."Placa" AS VARCHAR), CAST(P."Estado" AS VARCHAR)
       FROM "CAF_Solicitud_Persona" P

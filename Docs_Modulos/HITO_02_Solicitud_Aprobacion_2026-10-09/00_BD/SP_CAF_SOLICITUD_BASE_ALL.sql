@@ -262,7 +262,7 @@ BEGIN
                       JOIN "CAF_GOVERNANCE"."Catalogo_Permiso" P ON P."ID_Catalogo_Permiso" = LP."ID_Catalogo_Permiso"
                        AND P."Codigo" = CASE WHEN EXISTS (SELECT 1 FROM "Catalogo_Tipo_Acceso" TA
                                                            WHERE TA."ID_Catalogo_Tipo_Acceso" = lv_tipo AND TA."Codigo" IN ('PROVEEDOR','DESPACHO'))
-                                             THEN 'PER_CAF_PROVEEDOR_VIGILANCIA' ELSE 'PER_CAF_PORTERIA_REGISTRAR' END
+                                             THEN (CASE WHEN EXISTS (SELECT 1 FROM "Catalogo_Tipo_Acceso" TD WHERE TD."ID_Catalogo_Tipo_Acceso" = lv_tipo AND TD."Codigo" = 'DESPACHO') THEN 'PER_CAF_DESPACHO_VIGILANCIA' ELSE 'PER_CAF_PROVEEDOR_VIGILANCIA' END) ELSE 'PER_CAF_PORTERIA_REGISTRAR' END
                      WHERE UL."Eliminado" = 'N' AND UL."ID_Catalogo_Sede" = lv_sede) X;
 
         ELSIF "HV_Modo" = 'ALMACEN' THEN
@@ -271,7 +271,7 @@ BEGIN
                       FROM "CAF_GOVERNANCE"."Usuario_Licencia" UL
                       JOIN "CAF_GOVERNANCE"."Usuario" U ON U."ID_Usuario" = UL."ID_Usuario" AND U."Eliminado" = 'N' AND U."Activo" = 'Y'
                       JOIN "CAF_GOVERNANCE"."Licencia_Permiso" LP ON LP."ID_Catalogo_Licencia" = UL."ID_Catalogo_Licencia" AND LP."Eliminado" = 'N'
-                      JOIN "CAF_GOVERNANCE"."Catalogo_Permiso" P ON P."ID_Catalogo_Permiso" = LP."ID_Catalogo_Permiso" AND P."Codigo" = 'PER_CAF_PROVEEDOR_ALMACEN'
+                      JOIN "CAF_GOVERNANCE"."Catalogo_Permiso" P ON P."ID_Catalogo_Permiso" = LP."ID_Catalogo_Permiso" AND P."Codigo" = (CASE WHEN EXISTS (SELECT 1 FROM "Catalogo_Tipo_Acceso" TD WHERE TD."ID_Catalogo_Tipo_Acceso" = lv_tipo AND TD."Codigo" = 'DESPACHO') THEN 'PER_CAF_DESPACHO_ALMACEN' ELSE 'PER_CAF_PROVEEDOR_ALMACEN' END)
                      WHERE UL."Eliminado" = 'N' AND UL."ID_Catalogo_Sede" = lv_sede) X;
 
         ELSE

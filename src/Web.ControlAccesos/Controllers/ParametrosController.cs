@@ -31,6 +31,22 @@ public sealed class ParametrosController : Controller
 
     public ParametrosController(ISrv_Parametro param, ISrv_Solicitud sol) { _param = param; _sol = sol; }
 
+    /// <summary>D-276: transportes permitidos por empresa para despachar. Solo la administración (misma licencia que Catálogos).</summary>
+    [HttpGet, ExigirPermiso(Permiso)]
+    public async Task<IActionResult> DespachoConfig(CancellationToken ct)
+    {
+        var r = await _sol.DespachoConfigListarAsync(ct);
+        if (!r.Success) return Json(new { success = false, message = r.Message });
+        return Json(new { success = true, data = r.Data!.Select(c => new { empresaId = c.ID_Catalogo_Empresa_Grupo, codigo = c.Codigo, empresa = c.Descripcion, transportes = c.Transportes_Permitidos.Split(';', StringSplitOptions.RemoveEmptyEntries), predeterminado = c.Transporte_Predeterminado, fijo = c.Es_Fijo == "Y" }) });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(Permiso)]
+    public async Task<IActionResult> DespachoConfigGuardar(long empresaId, List<string>? transportes, string? predeterminado, CancellationToken ct)
+    {
+        var r = await _sol.DespachoConfigGuardarAsync(empresaId, string.Join(";", transportes ?? new()), predeterminado ?? string.Empty, User.UsuarioId(), ct);
+        return Json(new { success = r.Success, message = r.Message });
+    }
+
     /// <summary>D-259: cuántas solicitudes pendientes u observadas pasarían a Vencida si se guarda este valor (no cambia nada).
     /// Aplica a las horas de anticipación y a la hora de corte; para cualquier otra clave responde cero.</summary>
     [HttpGet]

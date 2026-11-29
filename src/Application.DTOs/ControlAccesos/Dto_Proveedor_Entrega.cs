@@ -33,6 +33,14 @@ public sealed class Dto_Proveedor_Entrega
     public int Ayudantes_Total { get; set; }
     // D-237
     public string? Numeros_OC { get; set; }
+    // D-276: flujo de la entrega (PROVEEDOR | DESPACHO) y datos propios del despacho
+    public string Tipo_Codigo { get; set; } = "PROVEEDOR";
+    public string? Numeros_OF { get; set; }
+    public string? Numeros_OV { get; set; }
+    public string? Numeros_Orden { get; set; }
+    public string? Despacho_Transporte { get; set; }
+    public string? Despacho_Sin_OF { get; set; }          // D-279
+    public string? Despacho_Descripcion { get; set; }
     public string? Empresa_Transportista { get; set; }     // vacía = el mismo proveedor transporta
     public string? Hora_Hasta { get; set; }                // «HH:mm»: fin de la franja estimada (informativa)
     // D-238: «COD:ESTADO;COD:ESTADO» por empresa; solo viene si la entrega tiene varias empresas

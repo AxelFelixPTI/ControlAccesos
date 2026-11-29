@@ -83,6 +83,14 @@ public sealed class Dto_Solicitud_Detalle
     // D-237: entrega de proveedor
     public string? Numeros_OC { get; set; }               // OC separadas por «;»
     public string? Empresa_Transportista { get; set; }    // vacía = el mismo proveedor transporta
+    // D-276 (despacho)
+    public string? Numeros_OF { get; set; }
+    public string? Numeros_OV { get; set; }
+    public string? Numeros_Orden { get; set; }
+    public string? Despacho_Transporte { get; set; }
+    public string? Despacho_Sin_OF { get; set; }          // D-279: 'Y' = sin OF
+    public string? Despacho_Descripcion { get; set; }
+    public string? Empresa_Transportista_RUC { get; set; }
     public string? Hora_Hasta_Prevista { get; set; }      // «HH:mm»: fin de la franja estimada (informativa)
     public int Dias_Atraso { get; set; }                  // D-251
     /// <summary>D-254: cómo le fue al último correo: ENVIADO|ERROR|PENDIENTE + «:A» (automático) o «:M» (reenvío manual). Nulo si no hay correos.</summary>

@@ -33,7 +33,7 @@ LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 BEGIN
     -- V1.0 2026-11-03
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Catalogo_Sede") <> 'Y' THEN
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', NULL, "HV_ID_Catalogo_Sede") <> 'Y' THEN
         RETURN;
     END IF;
     RETURN QUERY
@@ -42,7 +42,7 @@ BEGIN
            CAST(C."Descripcion" AS VARCHAR) AS "Cargo"
       FROM "CAF_GOVERNANCE"."Usuario_Licencia" UL
       JOIN "CAF_GOVERNANCE"."Catalogo_Licencia" L ON L."ID_Catalogo_Licencia" = UL."ID_Catalogo_Licencia"
-                                                  AND L."Codigo" = 'LIC_CAF_ALMACEN' AND L."Eliminado" = 'N' AND L."Activo" = 'Y'
+                                                  AND L."Codigo" IN ('LIC_CAF_ALMACEN','LIC_CAF_ALMACEN_DESPACHO') AND L."Eliminado" = 'N' AND L."Activo" = 'Y'
       JOIN "CAF_GOVERNANCE"."Usuario" U  ON U."ID_Usuario" = UL."ID_Usuario" AND U."Eliminado" = 'N' AND U."Activo" = 'Y'
       JOIN "CAF_GOVERNANCE"."Personal" P ON P."ID_Personal" = U."ID_Personal" AND P."Eliminado" = 'N' AND P."Activo" = 'Y'
       LEFT JOIN "CAF_GOVERNANCE"."Catalogo_Cargo" C ON C."ID_Catalogo_Cargo" = P."ID_Catalogo_Cargo"
@@ -89,7 +89,7 @@ BEGIN
         IF lv_n = 0 THEN
             "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN;
         END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para asignar responsables de atención.'; RETURN;
         END IF;
         SELECT COUNT(*), MAX("Activa"), MAX("Estado_Operativo"), MAX("ID_Personal_Programado") INTO lv_n, lv_act, lv_eop, lv_ant
@@ -189,7 +189,7 @@ LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 BEGIN
     -- V2.2 2026-11-06: + Puede_Cancelar_Sol / Motivo_No_Cancelar_Sol (botones propios de la solicitud en la tarjeta)
     -- V2.1 2026-11-06: + Es_Solicitante (la solicitud es del usuario que consulta; habilita el acceso directo a «Mis solicitudes»)
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_DASHBOARD', "HV_ID_Catalogo_Sede") <> 'Y' THEN
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_DASHBOARD', NULL, "HV_ID_Catalogo_Sede") <> 'Y' THEN
         RETURN;
     END IF;
     RETURN QUERY
@@ -254,12 +254,16 @@ RETURNS TABLE ("ID_Solicitud" BIGINT, "Codigo" VARCHAR, "Fecha_Hora_Prevista" TI
                "Motivo_Iniciar" VARCHAR, "Motivo_Reanudar" VARCHAR,
                "Puede_Ceder" CHAR, "Puede_Tomar" CHAR, "Motivo_Tomar" VARCHAR, "Reserva_Nombre" VARCHAR, "Pausada" CHAR,
                "Solicitante_Nombre" VARCHAR, "Atendido_Por" VARCHAR,
-               "Tipo_Codigo" VARCHAR, "Numeros_OF" VARCHAR, "Numeros_OV" VARCHAR, "Numeros_Orden" VARCHAR, "Despacho_Transporte" VARCHAR)
+               "Tipo_Codigo" VARCHAR, "Numeros_OF" VARCHAR, "Numeros_OV" VARCHAR, "Numeros_Orden" VARCHAR, "Despacho_Transporte" VARCHAR,
+               "Despacho_Sin_OF" CHAR(1), "Despacho_Descripcion" VARCHAR)
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 DECLARE
     lv_modo   VARCHAR(20);
     lv_alm    CHAR(1);
+    lv_almd   CHAR(1);
+    lv_dp     CHAR(1);
+    lv_dd     CHAR(1);
     lv_titular BIGINT;
     lv_tcod   VARCHAR(20);
     lv_resv   INT;
@@ -278,11 +282,14 @@ BEGIN
     -- V2.4 2026-11-13 (D-237): + OC, empresa transportista y franja «Hasta»
     -- V2.3 2026-11-09 (D-225): + contadores de transportistas y ayudantes
     -- V2.0 2026-11-03
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_DASHBOARD', "HV_ID_Catalogo_Sede") <> 'Y' THEN
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_DASHBOARD', NULL, "HV_ID_Catalogo_Sede") <> 'Y' THEN
         RETURN;
     END IF;
     lv_modo := "ERP_CAF_FN_DASHBOARD_ENTREGAS_MODO"("HV_ID_Catalogo_Sede");
     lv_alm := "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Catalogo_Sede");
+    lv_almd := "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_DESPACHO_ALMACEN', "HV_ID_Catalogo_Sede");   -- D-277: Almacén por flujo
+    lv_dp := "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_DASHBOARD', "HV_ID_Catalogo_Sede");
+    lv_dd := "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_DESPACHO_DASHBOARD', "HV_ID_Catalogo_Sede");
     -- Entrega a la que esta reservada u ocupada la esclusa ahora (una reserva huerfana no cuenta)
     SELECT MAX(O."ID_Solicitud"), MAX(S."Codigo") INTO lv_titular, lv_tcod
       FROM "CAF_Exclusa" X
@@ -312,9 +319,9 @@ BEGIN
            CAST(PG."Apellido_Paterno" || COALESCE(' ' || PG."Apellido_Materno", '') || ', ' || PG."Nombres" AS VARCHAR),
            CAST(COALESCE(PF."Apellido_Paterno" || COALESCE(' ' || PF."Apellido_Materno", '') || ', ' || PF."Nombres",
                          UF."Apellido_Paterno" || COALESCE(' ' || UF."Apellido_Materno", '') || ', ' || UF."Nombres") AS VARCHAR),
-           CAST(CASE WHEN lv_alm = 'Y' AND O."Estado_Operativo" IN ('PROGRAMADO','EN_ESPERA','INGRESO')
+           CAST(CASE WHEN (CASE WHEN T."Codigo" = 'DESPACHO' THEN lv_almd ELSE lv_alm END) = 'Y' AND O."Estado_Operativo" IN ('PROGRAMADO','EN_ESPERA','INGRESO')
                           AND CAST(S."Fecha_Hora_Prevista" AS DATE) >= CURRENT_DATE THEN 'Y' ELSE 'N' END AS CHAR),
-           CAST(CASE WHEN lv_alm = 'Y' AND O."Estado_Operativo" = 'EN_ESPERA' AND "ERP_CAF_FN_DISPONIBLE"(S."ID_Solicitud") <> 'Y'
+           CAST(CASE WHEN (CASE WHEN T."Codigo" = 'DESPACHO' THEN lv_almd ELSE lv_alm END) = 'Y' AND O."Estado_Operativo" = 'EN_ESPERA' AND "ERP_CAF_FN_DISPONIBLE"(S."ID_Solicitud") <> 'Y'
                           AND CAST(S."Fecha_Hora_Prevista" AS DATE) = CURRENT_DATE
                           AND "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", S."ID_Solicitud") IS NULL THEN 'Y' ELSE 'N' END AS CHAR),
            CAST('N' AS CHAR),
@@ -322,7 +329,7 @@ BEGIN
            CAST(CASE WHEN EXISTS (SELECT 1 FROM "ERP_CAF_ATENCION_LISTAR"(S."ID_Solicitud", "HV_UsuarioID") L WHERE L."Puede_Recepcionar" = 'Y') THEN 'Y' ELSE 'N' END AS CHAR),
            CAST(CASE WHEN O."Estado_Operativo" <> 'EN_ESPERA' OR "ERP_CAF_FN_DISPONIBLE"(S."ID_Solicitud") = 'Y' THEN NULL
                      WHEN CAST(S."Fecha_Hora_Prevista" AS DATE) <> CURRENT_DATE THEN 'Solo se confirma el día programado'
-                     WHEN lv_alm = 'Y' AND "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", S."ID_Solicitud") IS NOT NULL THEN "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", S."ID_Solicitud")
+                     WHEN (CASE WHEN T."Codigo" = 'DESPACHO' THEN lv_almd ELSE lv_alm END) = 'Y' AND "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", S."ID_Solicitud") IS NOT NULL THEN "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", S."ID_Solicitud")
                      WHEN lv_titular IS NOT NULL THEN CASE WHEN lv_capx = 1 THEN 'La esclusa está reservada para ' || COALESCE(lv_tcod, 'otra entrega') ELSE 'La esclusa está completa (' || lv_resv || ' de ' || lv_capx || ' reservadas)' END || ': por ahora solo podrá confirmar sin ingreso vehicular'
                      ELSE NULL END AS VARCHAR),
            CAST(CASE WHEN S."ID_Usuario_Solicitante" = "HV_UsuarioID" THEN 'Y' ELSE 'N' END AS CHAR),
@@ -353,12 +360,12 @@ BEGIN
            CAST(CASE WHEN EXISTS (SELECT 1 FROM "ERP_CAF_ATENCION_LISTAR"(S."ID_Solicitud", "HV_UsuarioID") L WHERE L."Puede_Cerrar_Sin" = 'Y') THEN 'Y' ELSE 'N' END AS CHAR),
            CAST(CASE WHEN EXISTS (SELECT 1 FROM "ERP_CAF_ATENCION_LISTAR"(S."ID_Solicitud", "HV_UsuarioID") L WHERE L."Puede_Atender" = 'Y') THEN NULL ELSE (SELECT MIN(L."Motivo_No") FROM "ERP_CAF_ATENCION_LISTAR"(S."ID_Solicitud", "HV_UsuarioID") L WHERE L."Estado" = 'PENDIENTE' AND L."Autorizado" = 'Y') END AS VARCHAR),
            CAST(CASE WHEN EXISTS (SELECT 1 FROM "ERP_CAF_ATENCION_LISTAR"(S."ID_Solicitud", "HV_UsuarioID") L WHERE L."Puede_Reanudar" = 'Y') THEN NULL ELSE (SELECT MIN(L."Motivo_No") FROM "ERP_CAF_ATENCION_LISTAR"(S."ID_Solicitud", "HV_UsuarioID") L WHERE L."Estado" = 'DETENIDA' AND L."Autorizado" = 'Y') END AS VARCHAR),
-           CAST(CASE WHEN lv_alm = 'Y' AND O."Fecha_Disponibilidad" IS NOT NULL AND O."ID_Usuario_Disponibilidad" = "HV_UsuarioID" AND O."Estado_Operativo" IN ('EN_ESPERA','INGRESO')
+           CAST(CASE WHEN (CASE WHEN T."Codigo" = 'DESPACHO' THEN lv_almd ELSE lv_alm END) = 'Y' AND O."Fecha_Disponibilidad" IS NOT NULL AND O."ID_Usuario_Disponibilidad" = "HV_UsuarioID" AND O."Estado_Operativo" IN ('EN_ESPERA','INGRESO')
                           AND NOT EXISTS (SELECT 1 FROM "CAF_Solicitud_Atencion" A9 WHERE A9."ID_Solicitud" = S."ID_Solicitud" AND A9."Eliminado" = 'N' AND A9."Estado" <> 'PENDIENTE')
                      THEN 'Y' ELSE 'N' END AS CHAR),
-           CAST(CASE WHEN lv_alm = 'Y' AND O."Fecha_Disponibilidad" IS NOT NULL AND O."ID_Usuario_Disponibilidad" IS NULL AND O."Estado_Operativo" IN ('EN_ESPERA','INGRESO')
-                          AND EXISTS (SELECT 1 FROM "CAF_Solicitud_Empresa" E9 WHERE E9."ID_Solicitud" = S."ID_Solicitud" AND E9."Eliminado" = 'N' AND "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E9."ID_Catalogo_Empresa_Grupo", "HV_ID_Catalogo_Sede") = 'Y') AND "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", S."ID_Solicitud") IS NULL THEN 'Y' ELSE 'N' END AS CHAR),
-           CAST(CASE WHEN lv_alm = 'Y' AND O."Fecha_Disponibilidad" IS NOT NULL AND O."ID_Usuario_Disponibilidad" IS NULL AND O."Estado_Operativo" IN ('EN_ESPERA','INGRESO') AND EXISTS (SELECT 1 FROM "CAF_Solicitud_Empresa" E9 WHERE E9."ID_Solicitud" = S."ID_Solicitud" AND E9."Eliminado" = 'N' AND "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E9."ID_Catalogo_Empresa_Grupo", "HV_ID_Catalogo_Sede") = 'Y')
+           CAST(CASE WHEN (CASE WHEN T."Codigo" = 'DESPACHO' THEN lv_almd ELSE lv_alm END) = 'Y' AND O."Fecha_Disponibilidad" IS NOT NULL AND O."ID_Usuario_Disponibilidad" IS NULL AND O."Estado_Operativo" IN ('EN_ESPERA','INGRESO')
+                          AND EXISTS (SELECT 1 FROM "CAF_Solicitud_Empresa" E9 WHERE E9."ID_Solicitud" = S."ID_Solicitud" AND E9."Eliminado" = 'N' AND "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E9."ID_Catalogo_Empresa_Grupo", "HV_ID_Catalogo_Sede", S."ID_Solicitud") = 'Y') AND "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", S."ID_Solicitud") IS NULL THEN 'Y' ELSE 'N' END AS CHAR),
+           CAST(CASE WHEN (CASE WHEN T."Codigo" = 'DESPACHO' THEN lv_almd ELSE lv_alm END) = 'Y' AND O."Fecha_Disponibilidad" IS NOT NULL AND O."ID_Usuario_Disponibilidad" IS NULL AND O."Estado_Operativo" IN ('EN_ESPERA','INGRESO') AND EXISTS (SELECT 1 FROM "CAF_Solicitud_Empresa" E9 WHERE E9."ID_Solicitud" = S."ID_Solicitud" AND E9."Eliminado" = 'N' AND "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E9."ID_Catalogo_Empresa_Grupo", "HV_ID_Catalogo_Sede", S."ID_Solicitud") = 'Y')
                      THEN "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", S."ID_Solicitud") ELSE NULL END AS VARCHAR),
            CAST((SELECT UD."Apellido_Paterno" || COALESCE(' ' || UD."Apellido_Materno", '') || ', ' || UD."Nombres" FROM "CAF_GOVERNANCE"."Usuario" UD
                   WHERE UD."ID_Usuario" = O."ID_Usuario_Disponibilidad") AS VARCHAR),
@@ -371,7 +378,8 @@ BEGIN
                   WHERE US."ID_Usuario" = S."ID_Usuario_Solicitante") AS VARCHAR),
            -- V3.1 2026-11-22 (D-264): todos los almaceneros que atendieron (nombre:empresas|nombre:empresas), no solo el último
            "ERP_CAF_FN_ATENDIDO_POR"(S."ID_Solicitud"),
-           CAST(T."Codigo" AS VARCHAR), S."Numeros_OF", S."Numeros_OV", S."Numeros_Orden", CAST(S."Despacho_Transporte" AS VARCHAR)
+           CAST(T."Codigo" AS VARCHAR), S."Numeros_OF", S."Numeros_OV", S."Numeros_Orden", CAST(S."Despacho_Transporte" AS VARCHAR),
+           S."Despacho_Sin_OF", S."Despacho_Descripcion"   -- D-279
       FROM "CAF_Solicitud_Operacion" O
       JOIN "CAF_Solicitud" S ON S."ID_Solicitud" = O."ID_Solicitud" AND S."Eliminado" = 'N' AND S."Estado" <> 'CANCELADA'
       JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso" AND T."Codigo" IN ('PROVEEDOR','DESPACHO')
@@ -384,6 +392,7 @@ BEGIN
       LEFT JOIN "CAF_GOVERNANCE"."Personal" PF ON PF."ID_Personal" = UF."ID_Personal"
      WHERE O."Eliminado" = 'N' AND O."Activa" = 'Y'
        AND S."ID_Catalogo_Sede" = "HV_ID_Catalogo_Sede"
+       AND (CASE WHEN T."Codigo" = 'DESPACHO' THEN lv_dd ELSE lv_dp END) = 'Y'   -- D-277: solo los flujos de los que tiene calendario
        AND (lv_modo = 'AMBOS' OR (lv_modo = 'PROVEEDORES' AND T."Codigo" = 'PROVEEDOR') OR (lv_modo = 'DESPACHOS' AND T."Codigo" = 'DESPACHO'))
        AND ("HV_Fecha_Desde" IS NULL OR CAST(S."Fecha_Hora_Prevista" AS DATE) >= "HV_Fecha_Desde")
        AND ("HV_Fecha_Hasta" IS NULL OR CAST(S."Fecha_Hora_Prevista" AS DATE) <= "HV_Fecha_Hasta")
@@ -447,7 +456,7 @@ BEGIN
         IF lv_n = 0 THEN
             "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN;
         END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para confirmar la disponibilidad de Almacén.'; RETURN;
         END IF;
         -- V2.3 2026-11-27 (D-276): «Sin ingreso vehicular» se puede activar o desactivar por tipo (despacho: apagado por defecto)
@@ -643,7 +652,7 @@ BEGIN
         IF lv_n = 0 THEN
             "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN;
         END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para cancelar la disponibilidad de Almacén.'; RETURN;
         END IF;
         SELECT COUNT(*), MAX("Activa"), MAX("Estado_Operativo") INTO lv_n, lv_act, lv_eop
@@ -694,7 +703,7 @@ LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 BEGIN
     -- V1.0 2026-11-16
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_DASHBOARD', "HV_ID_Catalogo_Sede") <> 'Y' THEN RETURN; END IF;
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_DASHBOARD', NULL, "HV_ID_Catalogo_Sede") <> 'Y' THEN RETURN; END IF;
     RETURN QUERY
     SELECT CAST('ALMACENERO' AS VARCHAR),
            CAST(UA."Apellido_Paterno" || COALESCE(' ' || UA."Apellido_Materno", '') || ', ' || UA."Nombres" AS VARCHAR),

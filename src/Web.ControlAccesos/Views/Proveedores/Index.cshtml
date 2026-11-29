@@ -1,6 +1,6 @@
-@{ ViewData["Titulo"] = "Entregas de proveedores"; ViewData["Migas"] = "Proveedores"; var almacen = (bool)(ViewData["PuedeAlmacen"] ?? false); }
+@{ ViewData["Titulo"] = "Entregas"; ViewData["Migas"] = "Entregas"; var almacen = (bool)(ViewData["PuedeAlmacen"] ?? false); }
 <link rel="stylesheet" href="~/css/proveedores.css" asp-append-version="true" />
-<div class="stack" id="caf-prov" data-puede-almacen="@(almacen ? "Y" : "N")"
+<div class="stack" id="caf-prov" data-puede-almacen="@(almacen ? "Y" : "N")" data-ver-prov="@((bool)(ViewData["VerProv"] ?? true) ? "Y" : "N")" data-ver-desp="@((bool)(ViewData["VerDesp"] ?? false) ? "Y" : "N")"
      data-puede-solicitar="@((bool)(ViewData["PuedeSolicitar"] ?? false) ? "Y" : "N")" data-puede-coordinar="@((bool)(ViewData["PuedeCoordinar"] ?? false) ? "Y" : "N")" data-puede-vigilar="@((bool)(ViewData["PuedeVigilar"] ?? false) ? "Y" : "N")"
      data-url-sol-detalle="@Url.Action("Detalle", "Solicitudes", new { id = "__ID__" })" data-url-sol-ver="@Url.Action("Solicitud", "Proveedores", new { id = "__ID__" })" data-url-sol-nueva="@Url.Action("Nueva", "Solicitudes")" data-url-sol-cancelar="@Url.Action("Cancelar", "Solicitudes")" data-url-coord="@Url.Action("Index", "Coordinacion")" data-url-vig="@Url.Action("Index", "Vigilancia")"
      data-url-datos="@Url.Action("Datos", "Proveedores")" data-url-responsables="@Url.Action("Responsables", "Proveedores")"
@@ -15,7 +15,7 @@
      data-url-ceder="@Url.Action("CederReserva", "Proveedores")" data-url-tomar="@Url.Action("TomarReserva", "Proveedores")">
     @Html.AntiForgeryToken()
     <p class="lead">
-        Calendario de entregas aprobadas.
+        Calendario de entregas aprobadas (proveedores y despachos, según sus licencias).
         @if (almacen) { <text>Asigne con anticipación quién recibirá al proveedor. El día de la entrega, cuando Vigilancia verifique al proveedor, confirme su disponibilidad; luego inicie y termine la atención.</text> }
         else { <text>Consulta del estado de cada entrega. Solo Almacén puede asignar responsables o iniciar y terminar atenciones.</text> }
     </p>

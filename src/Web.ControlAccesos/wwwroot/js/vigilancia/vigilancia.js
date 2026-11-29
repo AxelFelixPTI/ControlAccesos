@@ -146,7 +146,7 @@
             } else if (p.estado === 'DENTRO') {
                 if (op === 'INGRESO') extra = chip('Dentro · espera atención de Almacén', 'c-obs');
                 else if (op === 'EN_ATENCION') extra = chip('En atención de Almacén', 'c-obs');
-                else if (op === 'RECEPCIONADO') extra = chip('Recepción culminada · falta su salida', 'c-par');
+                else if (op === 'RECEPCIONADO') extra = chip('Atención culminada · falta su salida', 'c-par');
                 else if (op === 'CIERRE_FORZADO') extra = chip('Cerrada por el sistema · falta registrar su salida', 'c-rec');
                 else if (salidaProveedor(p, grp)) extra = chip('Puede salir para dar paso al siguiente vehículo', 'c-par');
             } else if (p.estado === 'NO_SE_PRESENTO') extra = chip(op === 'RETIRO_SIN_INGRESO' ? 'Se retiró sin ingresar' : 'No ingresó', 'c-can');

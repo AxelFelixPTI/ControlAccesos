@@ -991,3 +991,34 @@ En el proveedor el «responsable» es el contacto de la empresa proveedora (`Con
 - **Archivos:** `46_ALTER_DESPACHO.sql`, `SP_CAF_SOLICITUD_DESPACHO_ALL.sql` (nuevo), 14 SP existentes con `IN ('PROVEEDOR','DESPACHO')`, `PRUEBAS_FASE1_HITO2_DESPACHO.sql` (92 pruebas).
 - **No tocado:** motor de tipos de ingreso (P-162). **Falta:** capa .NET y web (formulario, tarjetas, pantalla de configuración), plantillas de correo, ayuda.
 
+## D-277 · 2026-11-27 · Licencias separadas por flujo (Despacho) y textos «Nombre: qué permite»
+- **Decisión del usuario:** Vigilancia, Coordinador y Almacén de despachos van en licencias propias, separadas de las de proveedores; licencias lo más atómicas posible (la reorganización general de licencias es posterior).
+- **Nuevas:** `LIC_CAF_VIGILANCIA_DESPACHO`, `LIC_CAF_ALMACEN_DESPACHO`, `LIC_CAF_DESPACHO_DASHBOARD` y permisos `PER_CAF_DESPACHO_VIGILANCIA/_ALMACEN/_DASHBOARD` (script 47).
+- **Mecanismo:** `ERP_CAF_FN_PERMISO_ENTREGA(usuario, permiso_de_proveedores, solicitud, sede)` exige el permiso de despachos si la solicitud es DESPACHO; sin solicitud basta cualquiera de los dos flujos. Sustituye 26 comprobaciones en los SP de proveedores. `ERP_CAF_FN_ATENCION_AUTORIZADO` recibe ahora la solicitud (4.º parámetro, sin valor por defecto por HANA). El calendario filtra filas y botones por flujo.
+- **Compartidas (sin separar por ahora):** Coordinador de Almacén, Cerrar sin atención, Historial de Almacén y el ingreso vehicular entre almaceneros (listas por sede).
+- **Textos:** el diálogo parte la descripción en el «:» (negrita / texto pequeño). Las licencias de proveedores, Almacén y despachos pasan a «Nombre: qué permite», sin contexto particular. «Almacén: cerrar sin atención…» pasa a «Cerrar sin atención: …» para no confundir con la licencia de Almacén.
+- **Dashboard (acordado, falta construir):** una entrada «Entregas» con pestañas Proveedores / Despachos / Todas según las licencias del usuario.
+- Pruebas: Despacho 102/102; Permisos 45/45; escritura de proveedores 1037/1037.
+
+
+
+## D-278 · 2026-11-29 · Capa .NET y web de Despacho: primera propuesta (para ajustar)
+- **Mismo camino que el proveedor:** en la web, «entrega» = PROVEEDOR o DESPACHO (`SOL.esEntrega`); el despacho añade OF (obligatoria), OV y orden (opcionales), «Cliente» (en lugar de proveedor), «Empresa(s) que despachan», transporte y empresa de transporte.
+- **Transporte:** la lista es la INTERSECCIÓN de lo permitido por las empresas marcadas; con una sola opción queda fija; el predeterminado es el de la primera empresa. Con SERVICIO_APP no se pide empresa; con propio/contratado se pide la empresa (paso 1) y el RUC (por conductor, paso 2).
+- **Personas:** solo conductores (sin ayudante), todos con placa.
+- **Creación:** `CrearDespachoAsync` llama a `ERP_CAF_SOLICITUD_CREAR_DESPACHO` (todo o nada); la edición guarda con `ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR`.
+- **Permisos y menú:** Mis solicitudes/Nueva solicitud aceptan `PER_CAF_DESPACHO_SOLICITAR`; una sola entrada provisional «Entregas» (DASHBOARD de proveedores o de despachos); Vigilancia y Almacén aceptan la licencia de cualquiera de los dos flujos (el SP valida la del flujo de cada solicitud).
+- **Calendario «Entregas»:** pestañas Todas / Proveedores / Despachos según las licencias de quien mira (con una sola, sin pestañas); tarjeta de despacho con borde y etiqueta propios; botones de Almacén «Iniciar/Terminar entrega».
+- **Administración:** endpoints `Parametros/DespachoConfig` y `DespachoConfigGuardar` (licencia de Catálogos). **Falta su pantalla.**
+- `ERP_CAF_SOLICITUD_DETALLE` devuelve OF, OV, orden y transporte.
+- Buscador de licencias en el diálogo de roles de Usuarios.
+
+## D-279 · Despacho: ajustes tras la primera revisión (2026-11-29)
+- **Calendario:** vista por defecto = **Día** (siempre, no se recuerda otra). Estado «Recepción culminada» pasa a **«Atención culminada»** (solo el rótulo; el código RECEPCIONADO no cambia).
+- **Filtros rápidos fijos** (`position: fixed`, al pie, con contador): Almacén = En espera, En atención, Pausado; Vigilancia = Programado, Atención culminada; todos = Ocupa exclusa. En espera = verificada en portería sin atención iniciada; En atención = atención iniciada (incluye pausadas).
+- **Tarjetas:** etiqueta «↙ PROVEEDOR» / «↗ DESPACHO», borde y fondo propios; se quita «Cliente:» (ya es el título); «Sin OF: descripción» cuando aplica.
+- **Formulario despacho:** interruptor «Despacho sin OF» (la OF se reemplaza por una descripción obligatoria de 3 a 300 caracteres); OV y orden retráctiles; transporte con todas las opciones posibles (unión) si las empresas marcadas no comparten ninguna, y campo «Servicio» (parámetro `DESPACHO_SERVICIO_APP_NOMBRE`, por defecto Cabify) con SERVICIO_APP; PROPIO_CLIENTE no pide empresa.
+- **Empresa de transporte (opcional):** nombre + RUC en «Datos principales» (si hay nombre, el RUC es obligatorio). Se guarda en el catálogo `CAF_Empresa_Transporte` (RUC único) y se sugiere después por nombre o RUC con autocompletado del otro dato. El RUC por conductor desaparece. En proveedor el RUC se guarda con `ERP_CAF_SOLICITUD_TRANSPORTE_RUC_GUARDAR` (llamada aparte del controlador, **no atómica**); en despacho es atómico.
+- **Contacto del responsable:** sección retráctil y opcional en proveedor y despacho; si se registra, nombre y al menos un teléfono (`ERP_CAF_FN_CONTACTO_VALIDAR`).
+- **Confirmar disponibilidad:** «Sin ingreso vehicular» queda bloqueado cuando `*_PERMITE_SIN_INGRESO_VEHICULAR` ≠ Y para ese tipo (despacho: N por defecto); el administrador lo habilita en Parámetros.
+- SQL: `48_ALTER_DESPACHO_AJUSTES.sql`, `SP_CAF_SOLICITUD_EMPRESA_TRANSPORTE_ALL.sql`; validación del parámetro del servicio en `ERP_CAF_PARAMETRO_GUARDAR`.

@@ -67,12 +67,13 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID" BIGINT, "HV_ID_Empresa" BIGINT, "HV_ID_Sede" BIGINT)
+DROP FUNCTION IF EXISTS "ERP_CAF_FN_ATENCION_AUTORIZADO"(BIGINT, BIGINT, BIGINT);   -- D-277: 4.º parámetro (la solicitud decide el flujo)
+CREATE OR REPLACE FUNCTION "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID" BIGINT, "HV_ID_Empresa" BIGINT, "HV_ID_Sede" BIGINT, "HV_ID_Solicitud" BIGINT)
 RETURNS CHAR
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 BEGIN
     -- V1.0 2026-11-14
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Sede") <> 'Y' THEN RETURN 'N'; END IF;
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", "HV_ID_Sede") <> 'Y' THEN RETURN 'N'; END IF;
     IF EXISTS (SELECT 1 FROM "CAF_Usuario_Empresa_Almacen" X
                 WHERE X."ID_Usuario" = "HV_UsuarioID" AND X."ID_Catalogo_Empresa_Grupo" = "HV_ID_Empresa" AND X."Eliminado" = 'N') THEN RETURN 'Y'; END IF;
     RETURN 'N';
@@ -90,7 +91,7 @@ RETURNS CHAR
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 BEGIN
     -- V1.1 2026-11-23 (D-266): ya no basta con que la empresa esté pendiente; hace falta que la atención de la solicitud ya haya empezado
-    IF "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", "HV_ID_Empresa", "HV_ID_Sede") <> 'Y' THEN RETURN 'N'; END IF;
+    IF "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", "HV_ID_Empresa", "HV_ID_Sede", "HV_ID_Solicitud") <> 'Y' THEN RETURN 'N'; END IF;
     IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_CERRAR_SIN_ATENCION', "HV_ID_Sede") = 'Y' THEN RETURN 'Y'; END IF;
     IF "ERP_CAF_FN_ATENCION_INICIO"("HV_ID_Solicitud", "HV_ID_Empresa") = "HV_UsuarioID" THEN RETURN 'Y'; END IF;
     IF EXISTS (SELECT 1 FROM "CAF_Solicitud_Operacion" O
@@ -186,7 +187,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM "CAF_Solicitud_Empresa" E0 WHERE E0."ID_Solicitud" = "HV_ID_Solicitud" AND E0."Eliminado" = 'N')
        AND NOT EXISTS (SELECT 1 FROM "CAF_Solicitud_Empresa" E1 JOIN "CAF_Solicitud" S1 ON S1."ID_Solicitud" = E1."ID_Solicitud"
                         WHERE E1."ID_Solicitud" = "HV_ID_Solicitud" AND E1."Eliminado" = 'N'
-                          AND "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E1."ID_Catalogo_Empresa_Grupo", S1."ID_Catalogo_Sede") = 'Y') THEN
+                          AND "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E1."ID_Catalogo_Empresa_Grupo", S1."ID_Catalogo_Sede", S1."ID_Solicitud") = 'Y') THEN
         RETURN CAST('Usted no atiende a ninguna de las empresas de esta entrega: solo la confirma un almacenero asignado a alguna de ellas.' AS VARCHAR);
     END IF;
     SELECT CAST(COUNT(*) AS INT), STRING_AGG(S."Codigo", ', ' ORDER BY S."Codigo") INTO lv_n, lv_cods
@@ -330,7 +331,7 @@ BEGIN
       LEFT JOIN "CAF_GOVERNANCE"."Usuario" UF ON UF."ID_Usuario" = COALESCE(A."ID_Usuario_Fin", A."ID_Usuario_Inicio")
       LEFT JOIN "CAF_GOVERNANCE"."Personal" PF ON PF."ID_Personal" = UF."ID_Personal"
      CROSS JOIN LATERAL (SELECT "ERP_CAF_FN_ATENCION_ESTADO"(E."ID_Solicitud", E."ID_Catalogo_Empresa_Grupo") AS est) ST
-     CROSS JOIN LATERAL (SELECT "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E."ID_Catalogo_Empresa_Grupo", lv_sede) AS aut) AU
+     CROSS JOIN LATERAL (SELECT "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E."ID_Catalogo_Empresa_Grupo", lv_sede, E."ID_Solicitud") AS aut) AU
      CROSS JOIN LATERAL (SELECT "ERP_CAF_FN_ATENCION_INICIO"(E."ID_Solicitud", E."ID_Catalogo_Empresa_Grupo") AS u) INI
      CROSS JOIN LATERAL (SELECT "ERP_CAF_ATENCION_CUPO_MOTIVO"(E."ID_Solicitud", E."ID_Catalogo_Empresa_Grupo", "HV_UsuarioID", CASE WHEN ST.est = 'DETENIDA' THEN 'REANUDAR' ELSE 'INICIAR' END) AS m) MOT
      WHERE E."ID_Solicitud" = "HV_ID_Solicitud" AND E."Eliminado" = 'N'
@@ -424,13 +425,13 @@ BEGIN
       JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso" AND T."Codigo" IN ('PROVEEDOR','DESPACHO')
      WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
     IF lv_n = 0 THEN "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN; END IF;
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_Sede") <> 'Y' THEN
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", "HV_Sede") <> 'Y' THEN
         "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para atender proveedores.'; RETURN;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM "CAF_Solicitud_Empresa" E WHERE E."ID_Solicitud" = "HV_ID_Solicitud" AND E."ID_Catalogo_Empresa_Grupo" = "HV_ID_Empresa" AND E."Eliminado" = 'N') THEN
         "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'Esa empresa no forma parte de la entrega.'; RETURN;
     END IF;
-    IF "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", "HV_ID_Empresa", "HV_Sede") <> 'Y' THEN
+    IF "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", "HV_ID_Empresa", "HV_Sede", "HV_ID_Solicitud") <> 'Y' THEN
         "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'Usted no atiende a esta empresa.'; RETURN;
     END IF;
     SELECT COUNT(*), MAX("Activa"), MAX("Estado_Operativo"), MAX("Con_Vehiculo") INTO lv_n, lv_act, lv_eop, lv_con
@@ -759,7 +760,7 @@ BEGIN
           JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso" AND T."Codigo" IN ('PROVEEDOR','DESPACHO')
          WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
         IF lv_n = 0 THEN "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN; END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso de Almacén.'; RETURN;
         END IF;
         SELECT O."Fecha_Disponibilidad", O."ID_Usuario_Disponibilidad", O."Estado_Operativo", O."Activa" INTO lv_fd, lv_ud, lv_eop, lv_act
@@ -797,7 +798,7 @@ BEGIN
           JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso" AND T."Codigo" IN ('PROVEEDOR','DESPACHO')
          WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
         IF lv_n = 0 THEN "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN; END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso de Almacén.'; RETURN;
         END IF;
         SELECT O."Fecha_Disponibilidad", O."ID_Usuario_Disponibilidad", O."Estado_Operativo", O."Activa" INTO lv_fd, lv_ud, lv_eop, lv_act
@@ -810,7 +811,7 @@ BEGIN
             "HV_Codigo_Resp" := 409; "HV_Mensaje" := 'La reserva la tiene otro almacenero: solo puede tomarse si la cede.'; RETURN;
         END IF;
         IF NOT EXISTS (SELECT 1 FROM "CAF_Solicitud_Empresa" E WHERE E."ID_Solicitud" = "HV_ID_Solicitud" AND E."Eliminado" = 'N'
-                          AND "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E."ID_Catalogo_Empresa_Grupo", lv_sede) = 'Y') THEN
+                          AND "ERP_CAF_FN_ATENCION_AUTORIZADO"("HV_UsuarioID", E."ID_Catalogo_Empresa_Grupo", lv_sede, E."ID_Solicitud") = 'Y') THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'Usted no atiende a ninguna de las empresas de esta entrega.'; RETURN;
         END IF;
         lv_m := "ERP_CAF_FN_CUPO_ALMACENERO_MOTIVO"("HV_UsuarioID", "HV_ID_Solicitud");

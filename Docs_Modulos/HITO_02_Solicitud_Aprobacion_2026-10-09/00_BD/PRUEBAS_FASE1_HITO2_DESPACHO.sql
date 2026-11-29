@@ -33,7 +33,7 @@ DECLARE
     v_cod INT; v_msg VARCHAR(250); v_cant BIGINT; v_cs VARCHAR(20); v_ul BIGINT; v_reab CHAR(1);
     v_ves BIGINT; v_mag BIGINT; v_dni BIGINT; v_desp BIGINT; v_prov BIGINT; v_paso BIGINT;
     v_te BIGINT; v_pt BIGINT; v_ta BIGINT; v_ts BIGINT;      -- empresas: Trianon Energo, Power Technology, Trianon Ascensores, Trianon Sostenible
-    v_lic_sd BIGINT; v_lic_cd BIGINT; v_lic_cp BIGINT; v_lic_vp BIGINT; v_lic_al BIGINT; v_lic_sol BIGINT; v_lic_adm BIGINT; v_lic_sp BIGINT; v_lic_h BIGINT;
+    v_lic_sd BIGINT; v_lic_cd BIGINT; v_lic_cp BIGINT; v_lic_vp BIGINT; v_lic_al BIGINT; v_lic_sol BIGINT; v_lic_adm BIGINT; v_lic_sp BIGINT; v_lic_vpp BIGINT; v_lic_alp BIGINT; v_uvpp BIGINT; v_ualp BIGINT; v_udd BIGINT; v_lic_dd BIGINT; v_lic_h BIGINT;
     v_usd BIGINT; v_ucd BIGINT; v_uvp BIGINT; v_ual BIGINT; v_usc BIGINT; v_usp BIGINT; v_ucp BIGINT; v_uadm BIGINT;
     v_q1 BIGINT; v_q2 BIGINT; v_q3 BIGINT; v_q4 BIGINT; v_s1 BIGINT; v_s2 BIGINT; v_s3 BIGINT; v_s4 BIGINT; v_s5 BIGINT; v_x BIGINT;
     v_sp1 BIGINT; v_sp2 BIGINT; v_reg BIGINT; v_des BIGINT; v_res VARCHAR(30);
@@ -52,11 +52,14 @@ BEGIN
     SELECT "ID_Catalogo_Licencia" INTO v_lic_sd  FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_SOLICITANTE_DESPACHO';
     SELECT "ID_Catalogo_Licencia" INTO v_lic_cd  FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_COORD_DESPACHO';
     SELECT "ID_Catalogo_Licencia" INTO v_lic_cp  FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_COORD_PROVEEDOR';
-    SELECT "ID_Catalogo_Licencia" INTO v_lic_vp  FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_VIGILANCIA_PROVEEDOR';
-    SELECT "ID_Catalogo_Licencia" INTO v_lic_al  FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_ALMACEN';
+    SELECT "ID_Catalogo_Licencia" INTO v_lic_vp  FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_VIGILANCIA_DESPACHO';
+    SELECT "ID_Catalogo_Licencia" INTO v_lic_al  FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_ALMACEN_DESPACHO';
+    SELECT "ID_Catalogo_Licencia" INTO v_lic_vpp FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_VIGILANCIA_PROVEEDOR';
+    SELECT "ID_Catalogo_Licencia" INTO v_lic_alp FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_ALMACEN';
     SELECT "ID_Catalogo_Licencia" INTO v_lic_sol FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_SOLICITANTE';
     SELECT "ID_Catalogo_Licencia" INTO v_lic_sp FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_SOLICITANTE_PROVEEDOR';
     SELECT "ID_Catalogo_Licencia" INTO v_lic_h FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_HIST_ALMACEN';
+    SELECT "ID_Catalogo_Licencia" INTO v_lic_dd FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_DESPACHO_DASHBOARD';
     SELECT "ID_Catalogo_Licencia" INTO v_lic_adm FROM "Catalogo_Licencia" WHERE "Codigo" = 'LIC_CAF_ADMIN';
     SELECT "ID_Tipo_Acceso_Paso_Aprobacion" INTO v_paso FROM "Tipo_Acceso_Paso_Aprobacion" WHERE "ID_Catalogo_Tipo_Acceso" = v_desp AND "Eliminado" = 'N' LIMIT 1;
     v_fhoy := CAST(CURRENT_DATE AS TIMESTAMP) + INTERVAL '23 hours';
@@ -100,6 +103,13 @@ BEGIN
     CALL "ERP_USUARIO_LICENCIA_AGREGAR"(v_usp, v_lic_sp, v_ves, 0, v_ul, v_cod, v_msg);
     CALL "ERP_USUARIO_LICENCIA_AGREGAR"(v_ucp, v_lic_cp,  v_ves, 0, v_ul, v_cod, v_msg);
     CALL "ERP_USUARIO_LICENCIA_AGREGAR"(v_ual, v_lic_h, v_ves, 0, v_ul, v_cod, v_msg);
+    CALL "ERP_USUARIO_CREAR"('vigprov2.desp@ejemplo.pe',  v_dni,'40000009','VigProv','Desp','Vito',NULL,'Ejemplo','Y',0, v_uvpp, v_cod, v_msg);
+    CALL "ERP_USUARIO_CREAR"('almprov2.desp@ejemplo.pe',  v_dni,'40000010','AlmProv','Desp','Alba',NULL,'Ejemplo','Y',0, v_ualp, v_cod, v_msg);
+    CALL "ERP_USUARIO_CREAR"('caldesp.desp@ejemplo.pe',   v_dni,'40000011','CalDesp','Desp','Cala',NULL,'Ejemplo','Y',0, v_udd, v_cod, v_msg);
+    CALL "ERP_USUARIO_LICENCIA_AGREGAR"(v_uvpp, v_lic_vpp, v_ves, 0, v_ul, v_cod, v_msg);
+    CALL "ERP_USUARIO_LICENCIA_AGREGAR"(v_ualp, v_lic_alp, v_ves, 0, v_ul, v_cod, v_msg);
+    CALL "ERP_USUARIO_LICENCIA_AGREGAR"(v_udd, v_lic_dd, v_ves, 0, v_ul, v_cod, v_msg);
+    INSERT INTO "CAF_Usuario_Empresa_Almacen" ("ID_Usuario","ID_Catalogo_Empresa_Grupo","UsuarioID_Create") VALUES (v_ualp, v_pt, 0), (v_ualp, v_ta, 0), (v_ualp, v_te, 0);
     CALL "ERP_USUARIO_LICENCIA_AGREGAR"(v_uadm, v_lic_adm, v_ves, 0, v_ul, v_cod, v_msg);
     INSERT INTO "CAF_Usuario_Empresa_Almacen" ("ID_Usuario","ID_Catalogo_Empresa_Grupo","UsuarioID_Create") VALUES (v_ual, v_pt, 0), (v_ual, v_ta, 0), (v_ual, v_te, 0);
     CALL "ERP_CAF_PERSONA_EXTERNA_CREAR"(v_dni,'73000001','Chofer','Uno','Carlos',0, v_q1, v_cod, v_msg);
@@ -121,58 +131,58 @@ BEGIN
     -- ===================================================== D. CREAR (validaciones)
     v_x := (SELECT COUNT(*) FROM "CAF_Solicitud");
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, v_usc, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usc, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: sin permiso de despacho (solicitante común)', '101', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, v_usp, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usp, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: el solicitante de proveedores no crea despachos', '101', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_mag, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: la sede que no hace despachos (MAG) se rechaza', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        NULL, NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: la OF es obligatoria', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF 1001 ??', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF 1001 ??', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: una OF con caracteres no válidos se rechaza', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1;OF-2;OF-3;OF-4;OF-5;OF-6', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-1;OF-2;OF-3;OF-4;OF-5;OF-6', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: más de 5 OF no se admite', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', 'OV@@', NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', 'OV@@', NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: una OV mal escrita también se valida (aunque es opcional)', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', NULL, NULL, 'CLIENTE', 'Fletes SAC', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', NULL, NULL, 'CLIENTE', 'Fletes SAC', NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: PT solo permite servicio tipo Cabify (pedir transporte del cliente se rechaza)', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_te::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-2001', NULL, NULL, 'SERVICIO_APP', NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-2001', NULL, NULL, 'SERVICIO_APP', NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: TE no admite servicio tipo Cabify (carga grande)', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_te::TEXT, pg_temp.cond(v_q1, '20123456789', 'Carlos Chofer', 'abc-123'),
-        'OF-2001', NULL, NULL, 'PROPIO_CLIENTE', NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
-    PERFORM pg_temp.chk('Crear: con transporte del cliente se exige la empresa de transporte', '400', v_cod::TEXT, v_msg);
+        'OF-2001', NULL, NULL, 'CONTRATADO', NULL, NULL, NULL, 'N', NULL, '20123456789', v_usd, v_s1, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Crear: con RUC de empresa de transporte se exige también su nombre', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_te::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-2001', NULL, NULL, 'PROPIO_CLIENTE', 'Fletes SAC', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
-    PERFORM pg_temp.chk('Crear: con transporte del cliente se exige el RUC del conductor principal', '400', v_cod::TEXT, v_msg);
+        'OF-2001', NULL, NULL, 'CONTRATADO', 'Fletes SAC', NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Crear: con nombre de empresa de transporte se exige también su RUC', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', NULL),
-        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: la placa del conductor es obligatoria (parámetro PLACA_OBLIGATORIA)', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1 || ',' || v_q2, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: todas las personas son conductores (no hay ayudante de descarga)', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt || ',' || v_te, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
-    PERFORM pg_temp.chk('Crear: empresas sin transporte en común (PT con TE) se rechazan', '400', v_cod::TEXT, v_msg);
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Crear: empresas sin transporte en común (PT con TE) se aceptan, el solicitante elige entre todos', '100', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '12', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: el celular del responsable de ventas es obligatorio y se valida', '400', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_pas, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: la fecha anterior a hoy se rechaza', '400', v_cod::TEXT, v_msg);
-    PERFORM pg_temp.chk('Crear: lo rechazado no dejó nada creado', '0', ((SELECT COUNT(*) FROM "CAF_Solicitud") - v_x)::TEXT, '');
+    PERFORM pg_temp.chk('Crear: lo rechazado no dejó nada creado (solo quedó la solicitud PT+TE aceptada)', '1', ((SELECT COUNT(*) FROM "CAF_Solicitud") - v_x)::TEXT, '');
 
     -- ===================================================== E. CREAR (correctos)
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', 'Paneles menores', v_q1::TEXT, NULL, NULL, 'Vera Ventas', '+51 999-111-222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
-        ' of-1001 ; of-1002, OF-1001', ' ov-77 ', 'Ord-5', NULL, NULL, NULL, 'ventas@ejemplo.pe', v_usd, v_s1, v_cs, v_cod, v_msg);
+        ' of-1001 ; of-1002, OF-1001', ' ov-77 ', 'Ord-5', NULL, NULL, NULL, 'ventas@ejemplo.pe', 'N', NULL, NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear PT: servicio tipo Cabify, solo nombre, DNI y placa (sin RUC ni empresa de transporte)', '100', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Crear PT: tipo Despacho, estado PENDIENTE y código SOL-nnnnn', 'DESPACHO|PENDIENTE|SOL-' || LPAD(v_s1::TEXT, 5, '0'),
         pg_temp.q('SELECT T."Codigo" || ''|'' || S."Estado" || ''|'' || S."Codigo" FROM "CAF_Solicitud" S JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso" WHERE S."ID_Solicitud" = ' || v_s1), '');
@@ -192,31 +202,31 @@ BEGIN
 
     -- TE: transporte por defecto o elegido; PT + TA juntas (misma dirección)
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur S.A.', NULL, v_q2::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_te::TEXT, pg_temp.cond(v_q2, '20123456789', 'Raúl Chofer', 'xyz-987'),
-        'OF-2001', NULL, NULL, NULL, 'Fletes del Cliente SAC', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
-    PERFORM pg_temp.chk('Crear TE: sin elegir, queda el transporte predeterminado de la empresa (cliente)', '100|PROPIO_CLIENTE|Fletes del Cliente SAC',
-        v_cod::TEXT || '|' || pg_temp.q('SELECT "Despacho_Transporte" || ''|'' || "Empresa_Transportista" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s2), v_msg);
+        'OF-2001', NULL, NULL, NULL, 'Fletes del Cliente SAC', NULL, NULL, 'N', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Crear TE: sin elegir, queda el transporte predeterminado (cliente) y NO se guarda empresa de transporte', '100|PROPIO_CLIENTE|',
+        v_cod::TEXT || '|' || pg_temp.q('SELECT "Despacho_Transporte" || ''|'' || COALESCE("Empresa_Transportista", '''') FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s2), v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur S.A.', NULL, v_q3::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_ts::TEXT, pg_temp.cond(v_q3, '20999888777', 'Saúl Chofer', 'lmn-456'),
-        'OF-3001', NULL, NULL, 'CONTRATADO', 'Transportes Contratados SAC', '14:30', NULL, v_usd, v_s3, v_cs, v_cod, v_msg);
-    PERFORM pg_temp.chk('Crear TS: elige transporte contratado por la empresa, con RUC y franja', '100|CONTRATADO|14:30|20999888777',
-        v_cod::TEXT || '|' || pg_temp.q('SELECT "Despacho_Transporte" || ''|'' || TO_CHAR("Hora_Hasta_Prevista", ''HH24:MI'') || ''|'' || "Proveedor_RUC" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s3), v_msg);
+        'OF-3001', NULL, NULL, 'CONTRATADO', 'Transportes Contratados SAC', '14:30', NULL, 'N', NULL, '20999888777', v_usd, v_s3, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Crear TS: elige transporte contratado, con empresa, RUC y franja', '100|CONTRATADO|14:30|20999888777',
+        v_cod::TEXT || '|' || pg_temp.q('SELECT "Despacho_Transporte" || ''|'' || TO_CHAR("Hora_Hasta_Prevista", ''HH24:MI'') || ''|'' || "Empresa_Transportista_RUC" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s3), v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Este S.A.', NULL, v_q4::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt || ',' || v_ta, pg_temp.cond(v_q4, NULL, 'Iván Chofer', 'pqr-111'),
-        'OF-1500', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s4, v_cs, v_cod, v_msg);
+        'OF-1500', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s4, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear PT + TA: pueden ir juntas hacia la misma dirección (dos empresas, la primera principal)', '100|2|' || v_pt,
         v_cod::TEXT || '|' || pg_temp.q('SELECT COUNT(*) FROM "CAF_Solicitud_Empresa" WHERE "ID_Solicitud" = ' || v_s4 || ' AND "Eliminado" = ''N''') || '|' || pg_temp.q('SELECT "ID_Catalogo_Empresa_Grupo_Destino" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s4), v_msg);
 
     -- ===================================================== F. EDICIÓN DE DATOS PROPIOS
-    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, 'OF-9000', 'OV-1', NULL, NULL, NULL, '12:00', NULL, v_usd, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, 'OF-9000', 'OV-1', NULL, NULL, NULL, '12:00', NULL, 'N', NULL, NULL, v_usd, v_cod, v_msg);
     PERFORM pg_temp.chk('Editar: el dueño cambia OF, OV y franja y quita el orden', '100|OF-9000|OV-1|(nulo)|12:00', v_cod::TEXT || '|' ||
         pg_temp.q('SELECT "Numeros_OF" || ''|'' || "Numeros_OV" || ''|'' || COALESCE("Numeros_Orden", ''(nulo)'') || ''|'' || TO_CHAR("Hora_Hasta_Prevista", ''HH24:MI'') FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s1), v_msg);
-    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, 'OF-9000', NULL, NULL, NULL, NULL, NULL, NULL, v_ual, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, 'OF-9000', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_ual, v_cod, v_msg);
     PERFORM pg_temp.chk('Editar: otro usuario no puede', '101', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, '', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, '', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_cod, v_msg);
     PERFORM pg_temp.chk('Editar: sin OF no se guarda', '400', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, 'OF-9000', NULL, NULL, 'CONTRATADO', 'Fletes SAC', NULL, NULL, v_usd, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, 'OF-9000', NULL, NULL, 'CONTRATADO', 'Fletes SAC', NULL, NULL, 'N', NULL, NULL, v_usd, v_cod, v_msg);
     PERFORM pg_temp.chk('Editar: el transporte debe seguir siendo permitido por la empresa', '400', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(999999999, 'OF-9000', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(999999999, 'OF-9000', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_cod, v_msg);
     PERFORM pg_temp.chk('Editar: una solicitud que no existe da 404', '404', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, 'OF-1001', 'OV-77', 'ORD-5', NULL, NULL, NULL, NULL, v_usd, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(v_s1, 'OF-1001', 'OV-77', 'ORD-5', NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_cod, v_msg);
 
     -- ===================================================== G. CONFIGURACIÓN DE TRANSPORTE POR EMPRESA (Administrador)
     CALL "ERP_CAF_DESPACHO_CONFIG_GUARDAR"(v_ts, 'SERVICIO_APP;PROPIO_CLIENTE;CONTRATADO', 'CONTRATADO', v_uadm, v_cod, v_msg);
@@ -235,7 +245,7 @@ BEGIN
     CALL "ERP_CAF_DESPACHO_CONFIG_GUARDAR"(v_ts, 'SERVICIO_APP', 'SERVICIO_APP', v_uadm, v_cod, v_msg);
     PERFORM pg_temp.chk('Config: un solo transporte lo deja FIJO', '100|Y', v_cod::TEXT || '|' || pg_temp.q('SELECT "Es_Fijo" FROM "ERP_CAF_DESPACHO_CONFIG_LISTAR"() WHERE "ID_Catalogo_Empresa_Grupo" = ' || v_ts), v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur S.A.', NULL, v_q3::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_ts::TEXT, pg_temp.cond(v_q3, NULL, 'Saúl Chofer', 'lmn-456'),
-        'OF-3002', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s5, v_cs, v_cod, v_msg);
+        'OF-3002', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s5, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Config: la nueva configuración rige en las solicitudes nuevas (TS ahora solo Cabify)', '100|SERVICIO_APP', v_cod::TEXT || '|' || pg_temp.q('SELECT "Despacho_Transporte" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s5), v_msg);
     CALL "ERP_CAF_DESPACHO_CONFIG_GUARDAR"(v_ts, 'PROPIO_CLIENTE;CONTRATADO', 'PROPIO_CLIENTE', v_uadm, v_cod, v_msg);
 
@@ -271,7 +281,7 @@ BEGIN
 
     -- ===================================================== J. LA ENTREGA DE HOY: verificación, ingreso vehicular obligatorio, atención, guía y salida
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fhoy, 'Cliente Hoy S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Vera Ventas', '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'hoy-111'),
-        'OF-7777', NULL, NULL, NULL, NULL, NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+        'OF-7777', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Hoy: despacho del día creado', '100', v_cod::TEXT, v_msg);
     v_sp1 := pg_temp.sp(v_s2, v_q1);
     CALL "ERP_CAF_SOLICITUD_DECIDIR"(v_s2, v_paso, 'APROBADA', NULL, v_sp1::TEXT, v_ucd, v_cant, v_cod, v_msg);
@@ -310,11 +320,69 @@ BEGIN
     PERFORM pg_temp.chk('Parámetro: el administrador apaga «sin ingreso vehicular» para proveedores', '100|N', v_cod::TEXT || '|' || "ERP_CAF_PARAMETRO_VALOR"('PROVEEDOR_PERMITE_SIN_INGRESO_VEHICULAR'), v_msg);
     CALL "ERP_CAF_PARAMETRO_GUARDAR"('PROVEEDOR_PERMITE_SIN_INGRESO_VEHICULAR', 'Y', 0, v_cod, v_msg);
 
+    -- ===================================================== K-bis. LICENCIAS SEPARADAS POR FLUJO (D-277)
+    PERFORM pg_temp.chk('Licencias: Vigilancia de despachos, Almacén de despachos y Calendario de despachos existen', '3',
+        pg_temp.q('SELECT COUNT(*) FROM "CAF_GOVERNANCE"."Catalogo_Licencia" WHERE "Codigo" IN (''LIC_CAF_VIGILANCIA_DESPACHO'',''LIC_CAF_ALMACEN_DESPACHO'',''LIC_CAF_DESPACHO_DASHBOARD'')'), '');
+    PERFORM pg_temp.chk('Licencias: todas las de proveedores y despachos usan «Nombre: qué permite»', '0',
+        pg_temp.q('SELECT COUNT(*) FROM "CAF_GOVERNANCE"."Catalogo_Licencia" WHERE ("Codigo" LIKE ''%PROVEEDOR%'' OR "Codigo" LIKE ''%DESPACHO%'' OR "Codigo" IN (''LIC_CAF_ALMACEN'',''LIC_CAF_COORD_ALMACEN'',''LIC_CAF_HIST_ALMACEN'')) AND POSITION('': '' IN "Descripcion") = 0'), '');
+    PERFORM pg_temp.chk('Licencias: ninguna descripción menciona a quién se le asigna', '0',
+        pg_temp.q('SELECT COUNT(*) FROM "CAF_GOVERNANCE"."Catalogo_Licencia" WHERE "Codigo" LIKE ''%DESPACHO%'' AND ("Descripcion" ILIKE ''%si se le asigna%'' OR "Descripcion" ILIKE ''%se suma%'')'), '');
+    v_sp1 := pg_temp.sp(v_s1, v_q1);
+    PERFORM pg_temp.chk('Licencias: Vigilancia de despachos opera el despacho; la de proveedores no', 'Y|N',
+        "ERP_CAF_FN_PORTERIA_PERMISO"(v_uvp, v_sp1, v_ves) || '|' || "ERP_CAF_FN_PORTERIA_PERMISO"(v_uvpp, v_sp1, v_ves), '');
+    PERFORM pg_temp.chk('Licencias: Almacén de despachos atiende empresas del despacho; el de proveedores no', 'Y|N',
+        "ERP_CAF_FN_ATENCION_AUTORIZADO"(v_ual, v_pt, v_ves, v_s1) || '|' || "ERP_CAF_FN_ATENCION_AUTORIZADO"(v_ualp, v_pt, v_ves, v_s1), '');
+    PERFORM pg_temp.chk('Licencias: sin indicar la solicitud, basta tener Almacén de cualquiera de los dos flujos', 'Y|Y|N',
+        "ERP_CAF_FN_PERMISO_ENTREGA"(v_ualp, 'PER_CAF_PROVEEDOR_ALMACEN', NULL, v_ves) || '|' || "ERP_CAF_FN_PERMISO_ENTREGA"(v_ual, 'PER_CAF_PROVEEDOR_ALMACEN', NULL, v_ves) || '|' ||
+        "ERP_CAF_FN_PERMISO_ENTREGA"(v_ualp, 'PER_CAF_PROVEEDOR_ALMACEN', v_s1, v_ves), '');
+    PERFORM pg_temp.chk('Licencias: el Almacén de proveedores no ve el despacho en el calendario; el de despachos sí', '0|1',
+        pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_PROVEEDOR_CALENDARIO"(' || v_ualp || ',' || v_ves || ', NULL, NULL) X WHERE X."ID_Solicitud" = ' || v_s1) || '|' ||
+        pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_PROVEEDOR_CALENDARIO"(' || v_ual || ',' || v_ves || ', NULL, NULL) X WHERE X."ID_Solicitud" = ' || v_s1), '');
+    PERFORM pg_temp.chk('Licencias: el Calendario de despachos solo lee (sin botones de Almacén)', '1|N',
+        pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_PROVEEDOR_CALENDARIO"(' || v_udd || ',' || v_ves || ', NULL, NULL) X WHERE X."ID_Solicitud" = ' || v_s1) || '|' ||
+        pg_temp.q('SELECT COALESCE(MAX(X."Puede_Confirmar"), ''N'') FROM "ERP_CAF_PROVEEDOR_CALENDARIO"(' || v_udd || ',' || v_ves || ', NULL, NULL) X WHERE X."ID_Solicitud" = ' || v_s1), '');
+    CALL "ERP_CAF_PROVEEDOR_ATENDER"(v_s1, v_ualp, v_cod, v_msg);
+    PERFORM pg_temp.chk('Licencias: el Almacén de proveedores no puede atender un despacho', '101', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_PROVEEDOR_INGRESO_VALIDAR"(v_s1, v_uvpp, v_cod, v_msg);
+    PERFORM pg_temp.chk('Licencias: la Vigilancia de proveedores no registra el ingreso de un despacho', '101', v_cod::TEXT, v_msg);
+
     -- ===================================================== L. PROVEEDORES NO CAMBIA
     PERFORM pg_temp.chk('Proveedores: sigue viendo el tipo Proveedor', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_SOLICITUD_TIPOS_OPCIONES"(' || v_usp || ') WHERE "Codigo" = ''PROVEEDOR'' AND "Usable" = ''Y'''), '');
     PERFORM pg_temp.chk('Proveedores: el solicitante de despachos no ve Proveedor', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_SOLICITUD_TIPOS_OPCIONES"(' || v_usd || ') WHERE "Codigo" = ''PROVEEDOR'''), '');
     PERFORM pg_temp.chk('Proveedores: el paso de aprobación sigue siendo el del Coordinador de proveedores', '1|LIC_CAF_COORD_PROVEEDOR',
         pg_temp.q('SELECT COUNT(*) || ''|'' || MAX(L."Codigo") FROM "Tipo_Acceso_Paso_Aprobacion" S JOIN "CAF_GOVERNANCE"."Catalogo_Licencia" L ON L."ID_Catalogo_Licencia" = S."ID_Catalogo_Licencia" WHERE S."ID_Catalogo_Tipo_Acceso" = ' || v_prov), '');
+
+    -- ===================================================== M. AJUSTES D-279 (sin OF, contacto opcional, empresa de transporte, unión de transportes)
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Y', 'Paneles de muestra para feria', NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Sin OF: con descripción y sin contacto se crea', '100|Y|Paneles de muestra para feria|(nulo)',
+        v_cod::TEXT || '|' || pg_temp.q('SELECT "Despacho_Sin_OF" || ''|'' || "Despacho_Descripcion" || ''|'' || COALESCE("Numeros_OF", ''(nulo)'') FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s1), v_msg);
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Y', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Sin OF: sin descripción se rechaza', '400', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        'OF-1', NULL, NULL, NULL, NULL, NULL, NULL, 'Y', 'Paneles', NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Sin OF: con números de OF a la vez se rechaza', '400', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Solo Nombre', NULL, v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Contacto: solo el nombre (sin teléfono) se rechaza', '400', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, NULL, '999111222', v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        'OF-1001', NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('Contacto: solo el teléfono (sin nombre) se rechaza', '400', v_cod::TEXT, v_msg);
+    PERFORM pg_temp.chk('Contacto: sin nombre ni teléfono es correcto (función)', '', "ERP_CAF_FN_CONTACTO_VALIDAR"(NULL, NULL), '');
+    PERFORM pg_temp.chk('Contacto: nombre y teléfono es correcto (función)', '', "ERP_CAF_FN_CONTACTO_VALIDAR"('Ana', '999111222'), '');
+    PERFORM pg_temp.chk('Empresa de transporte: el RUC va con el nombre y tiene 11 dígitos', '|400|400|', 
+        "ERP_CAF_FN_EMPRESA_TRANSPORTE_VALIDAR"('Fletes SAC', '20123456789') || '|' || CASE WHEN "ERP_CAF_FN_EMPRESA_TRANSPORTE_VALIDAR"('Fletes SAC', '123') <> '' THEN '400' END || '|'
+        || CASE WHEN "ERP_CAF_FN_EMPRESA_TRANSPORTE_VALIDAR"(NULL, '20123456789') <> '' THEN '400' END || '|', '');
+    PERFORM pg_temp.chk('Catálogo: la empresa de transporte de un despacho contratado quedó registrada y se busca por nombre', '1|Transportes Contratados SAC',
+        pg_temp.q('SELECT COUNT(*) || ''|'' || MAX("Nombre") FROM "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR"(''contratados'')'), '');
+    PERFORM pg_temp.chk('Catálogo: se busca también por el comienzo del RUC', '1|20999888777',
+        pg_temp.q('SELECT COUNT(*) || ''|'' || MAX("Ruc") FROM "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR"(''209998'')'), '');
+    PERFORM pg_temp.chk('Catálogo: menos de 2 letras no devuelve nada', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR"(''t'')'), '');
+    PERFORM pg_temp.chk('Transportes: PT con TE (sin ninguno en común) ofrece todos los posibles', 'SERVICIO_APP;PROPIO_CLIENTE;CONTRATADO',
+        "ERP_CAF_FN_DESPACHO_TRANSPORTES"(v_pt || ',' || v_te), '');
+    PERFORM pg_temp.chk('Transportes: PT con TA (en común) deja solo el servicio por aplicación', 'SERVICIO_APP', "ERP_CAF_FN_DESPACHO_TRANSPORTES"(v_pt || ',' || v_ta), '');
+    PERFORM pg_temp.chk('Parámetro: nombre del servicio por aplicación = Cabify', 'Cabify', "ERP_CAF_PARAMETRO_VALOR"('DESPACHO_SERVICIO_APP_NOMBRE'), '');
 END $$;
 
 SELECT n || '|' || prueba || '|' || esperado || '|' || obtenido || '|' || CASE WHEN esperado = obtenido THEN 'OK' ELSE '*** FALLA ***' END || '|' || detalle FROM pruebas ORDER BY n;

@@ -99,7 +99,7 @@ BEGIN
         END IF;
 
         lv_err := "ERP_CAF_FN_PROVEEDOR_DATOS_VALIDAR"("HV_Numeros_OC", "HV_Empresa_Transportista", "HV_Fecha_Hora_Prevista", "HV_Hora_Hasta", "HV_Contacto_Correos");
-        IF lv_err = '' THEN lv_err := "ERP_CAF_FN_TELEFONOS_VALIDAR"("HV_Contacto_Telefonos"); END IF;   -- sobre lo escrito, antes de normalizar
+        IF lv_err = '' THEN lv_err := "ERP_CAF_FN_CONTACTO_VALIDAR"("HV_Contacto_Nombre", "HV_Contacto_Telefonos"); END IF;   -- D-279: contacto opcional; si se escribe, nombre y teléfono (sobre lo escrito, antes de normalizar)
         IF lv_err <> '' THEN
             "HV_Codigo_Resp" := 400; "HV_Mensaje" := lv_err; RETURN;
         END IF;

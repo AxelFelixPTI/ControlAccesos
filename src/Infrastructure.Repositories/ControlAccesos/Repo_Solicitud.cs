@@ -104,6 +104,7 @@ public sealed class Repo_Solicitud : RepoHelpers, IRepo_Solicitud
                     Descripcion = RdStr(rd, "Descripcion"),
                     Aplica_Cochera = RdBool(rd, "Aplica_Cochera"),
                     Aplica_Proveedor = RdBool(rd, "Aplica_Proveedor"),
+                    Aplica_Despacho = RdBool(rd, "Aplica_Despacho"),   // D-276
                 },
                 ct: ct);
             return Result<List<Dto_Solicitud_Sede_Opcion>>.Ok(lista);
@@ -352,6 +353,7 @@ public sealed class Repo_Solicitud : RepoHelpers, IRepo_Solicitud
 
     public async Task<ResultSp<Dto_Solicitud_Creada>> CrearAsync(Dto_Solicitud_Crear dto, long usuarioId, CancellationToken ct = default)
     {
+        if (dto.Es_Despacho) return await CrearDespachoAsync(dto, usuarioId, ct).ConfigureAwait(false);   // D-276
         if (dto.Transportistas.Count > 0) return await CrearProveedorAsync(dto, usuarioId, ct).ConfigureAwait(false);
         if (dto.Dias.Count > 0) return await CrearContratistaAsync(dto, usuarioId, ct).ConfigureAwait(false);
         var r = await _exec.EjecutarEscrituraConSalidasAsync(
@@ -514,6 +516,140 @@ public sealed class Repo_Solicitud : RepoHelpers, IRepo_Solicitud
             ID_Solicitud = Convert.ToInt64(r.Data["HV_ID_Solicitud_Result"] ?? 0L),
             Codigo = Convert.ToString(r.Data["HV_Codigo_Solicitud_Result"]) ?? string.Empty,
         }, r.Mensaje);
+    }
+
+    /// <summary>D-276: despacho con sus conductores, en una sola operación (ERP_CAF_SOLICITUD_CREAR_DESPACHO). Los parámetros van por posición.</summary>
+    private async Task<ResultSp<Dto_Solicitud_Creada>> CrearDespachoAsync(Dto_Solicitud_Crear dto, long usuarioId, CancellationToken ct)
+    {
+        var r = await _exec.EjecutarEscrituraConSalidasAsync(
+            clave: Conn,
+            procedimiento: "ERP_CAF_SOLICITUD_CREAR_DESPACHO",
+            columnasSalida: new[] { "HV_ID_Solicitud_Result", "HV_Codigo_Solicitud_Result" },
+            bind: p =>
+            {
+                AddLongReq(p, "HV_ID_Catalogo_Sede", dto.ID_Catalogo_Sede);
+                AddTimestamp(p, "HV_Fecha_Hora_Prevista", dto.Fecha_Hora_Prevista);
+                AddStr(p, "HV_Empresa_Visitante", dto.Empresa_Visitante);            // cliente / destino
+                AddStr(p, "HV_Observaciones", dto.Observaciones);
+                AddStr(p, "HV_IDs_Persona_Externa", Ids(dto.IDs_Persona_Externa));
+                AddStr(p, "HV_Copias", dto.Copias);
+                AddLong(p, "HV_ID_Solicitud_Origen", dto.ID_Solicitud_Origen);
+                AddStr(p, "HV_Contacto_Nombre", dto.Contacto_Nombre);
+                AddStr(p, "HV_Contacto_Telefonos", dto.Contacto_Telefonos);
+                AddStr(p, "HV_IDs_Empresa", string.Join(",", dto.IDs_Empresas));
+                AddStr(p, "HV_Transportistas", Transportistas(dto.Transportistas));
+                AddStr(p, "HV_Numeros_OF", dto.Numeros_OF);
+                AddStr(p, "HV_Numeros_OV", dto.Numeros_OV);
+                AddStr(p, "HV_Numeros_Orden", dto.Numeros_Orden);
+                AddStr(p, "HV_Transporte", dto.Despacho_Transporte);
+                AddStr(p, "HV_Empresa_Transportista", dto.Empresa_Transportista);
+                AddStr(p, "HV_Hora_Hasta", dto.Hora_Hasta);
+                AddStr(p, "HV_Contacto_Correos", dto.Contacto_Correos);
+                AddStr(p, "HV_Sin_OF", dto.Despacho_Sin_OF ? "Y" : "N");   // D-279
+                AddStr(p, "HV_Descripcion", dto.Despacho_Descripcion);
+                AddStr(p, "HV_Empresa_Transportista_RUC", dto.Empresa_Transportista_RUC);
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+            },
+            ct: ct);
+        if (!r.Ok || r.Data is null) return ResultSp<Dto_Solicitud_Creada>.Fail(r.Codigo, r.Mensaje);
+        return ResultSp<Dto_Solicitud_Creada>.Success(new Dto_Solicitud_Creada
+        {
+            ID_Solicitud = Convert.ToInt64(r.Data["HV_ID_Solicitud_Result"] ?? 0L),
+            Codigo = Convert.ToString(r.Data["HV_Codigo_Solicitud_Result"]) ?? string.Empty,
+        }, r.Mensaje);
+    }
+
+    public async Task<ResultSp> DespachoDatosGuardarAsync(long solicitudId, Dto_Despacho_Datos dto, long usuarioId, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraAsync(
+            clave: Conn,
+            procedimiento: "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_ID_Solicitud", solicitudId);
+                AddStr(p, "HV_Numeros_OF", dto.Numeros_OF);
+                AddStr(p, "HV_Numeros_OV", dto.Numeros_OV);
+                AddStr(p, "HV_Numeros_Orden", dto.Numeros_Orden);
+                AddStr(p, "HV_Transporte", dto.Transporte);
+                AddStr(p, "HV_Empresa_Transportista", dto.Empresa_Transportista);
+                AddStr(p, "HV_Hora_Hasta", dto.Hora_Hasta);
+                AddStr(p, "HV_Contacto_Correos", dto.Contacto_Correos);
+                AddStr(p, "HV_Sin_OF", dto.Sin_OF ? "Y" : "N");   // D-279
+                AddStr(p, "HV_Descripcion", dto.Descripcion);
+                AddStr(p, "HV_Empresa_Transportista_RUC", dto.Empresa_Transportista_RUC);
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+            },
+            ct: ct);
+    }
+
+    public async Task<ResultSp> TransporteRucGuardarAsync(long solicitudId, string? ruc, long usuarioId, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraAsync(
+            clave: Conn,
+            procedimiento: "ERP_CAF_SOLICITUD_TRANSPORTE_RUC_GUARDAR",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_ID_Solicitud", solicitudId);
+                AddStr(p, "HV_Ruc", ruc);
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+            },
+            ct: ct);
+    }
+
+    public async Task<Result<List<Dto_Empresa_Transporte>>> EmpresasTransporteBuscarAsync(string texto, CancellationToken ct = default)
+    {
+        try
+        {
+            var lista = await _exec.EjecutarLecturaAsync(
+                clave: Conn,
+                funcion: "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR",
+                bind: p => AddStr(p, "HV_Texto", texto),
+                map: rd => new Dto_Empresa_Transporte { Ruc = RdStr(rd, "Ruc"), Nombre = RdStr(rd, "Nombre") },
+                ct: ct);
+            return Result<List<Dto_Empresa_Transporte>>.Ok(lista);
+        }
+        catch (Exception ex) { return Result<List<Dto_Empresa_Transporte>>.Fail(ex.InnerException?.Message ?? ex.Message); }
+    }
+
+    public async Task<Result<List<Dto_Despacho_Config>>> DespachoConfigListarAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var lista = await _exec.EjecutarLecturaAsync(
+                clave: Conn,
+                funcion: "ERP_CAF_DESPACHO_CONFIG_LISTAR",
+                bind: p => { },
+                map: rd => new Dto_Despacho_Config
+                {
+                    ID_Catalogo_Empresa_Grupo = RdLong(rd, "ID_Catalogo_Empresa_Grupo"),
+                    Codigo = RdStr(rd, "Codigo"),
+                    Descripcion = RdStr(rd, "Descripcion"),
+                    Transportes_Permitidos = RdStr(rd, "Transportes_Permitidos"),
+                    Transporte_Predeterminado = RdStr(rd, "Transporte_Predeterminado"),
+                    Es_Fijo = RdStr(rd, "Es_Fijo"),
+                },
+                ct: ct);
+            return Result<List<Dto_Despacho_Config>>.Ok(lista);
+        }
+        catch (Exception ex)
+        {
+            return Result<List<Dto_Despacho_Config>>.Fail(ex.InnerException?.Message ?? ex.Message);
+        }
+    }
+
+    public async Task<ResultSp> DespachoConfigGuardarAsync(long empresaId, string transportes, string predeterminado, long usuarioId, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraAsync(
+            clave: Conn,
+            procedimiento: "ERP_CAF_DESPACHO_CONFIG_GUARDAR",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_ID_Empresa", empresaId);
+                AddStr(p, "HV_Transportes", transportes);
+                AddStr(p, "HV_Predeterminado", predeterminado);
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+            },
+            ct: ct);
     }
 
     public async Task<Result<List<Dto_Solicitud_Transportista>>> TransportistasListarAsync(long usuarioId, long solicitudId, CancellationToken ct = default)
@@ -766,6 +902,13 @@ public sealed class Repo_Solicitud : RepoHelpers, IRepo_Solicitud
         IDs_Empresa_Destino          = RdStrN(rd, "IDs_Empresa_Destino"),
         Numeros_OC                   = RdStrN(rd, "Numeros_OC"),
         Empresa_Transportista        = RdStrN(rd, "Empresa_Transportista"),
+        Numeros_OF                   = RdStrN(rd, "Numeros_OF"),
+        Numeros_OV                   = RdStrN(rd, "Numeros_OV"),
+        Numeros_Orden                = RdStrN(rd, "Numeros_Orden"),
+        Despacho_Transporte          = RdStrN(rd, "Despacho_Transporte"),
+        Despacho_Sin_OF              = RdStrN(rd, "Despacho_Sin_OF"),
+        Despacho_Descripcion         = RdStrN(rd, "Despacho_Descripcion"),
+        Empresa_Transportista_RUC    = RdStrN(rd, "Empresa_Transportista_RUC"),
         Hora_Hasta_Prevista          = RdStrN(rd, "Hora_Hasta_Prevista"),
         Dias_Atraso                  = RdInt(rd, "Dias_Atraso"),
         Franja_Sin_Aprobar           = RdInt(rd, "Franja_Sin_Aprobar"),

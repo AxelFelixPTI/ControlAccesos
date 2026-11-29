@@ -21,6 +21,7 @@ public sealed class VigilanciaController : Controller
     private const string SedeCodigo = "VES";
     private const string PermRegistrar = "PER_CAF_PORTERIA_REGISTRAR";
     private const string PermProveedor = "PER_CAF_PROVEEDOR_VIGILANCIA";
+    private const string PermDespacho = "PER_CAF_DESPACHO_VIGILANCIA";   // D-277
 
     private readonly ISrv_Solicitud_Vigilancia _vig;
     private readonly ISrv_Porteria _por;
@@ -41,7 +42,7 @@ public sealed class VigilanciaController : Controller
         ViewData["PuedeRegistrar"] = User.TienePermiso(PermRegistrar);
         ViewData["PuedeIncidencia"] = User.TienePermiso("PER_CAF_INCIDENCIA_REGISTRAR");
         ViewData["EsCoordinador"] = User.TienePermiso("PER_CAF_INCIDENCIA_DECIDIR");
-        ViewData["PuedeProveedor"] = User.TienePermiso(PermProveedor);
+        ViewData["PuedeProveedor"] = User.TienePermiso(PermProveedor) || User.TienePermiso(PermDespacho);
         ViewData["IncidenciaPostSalida"] = await _parametros.IncidenciaPostSalidaAsync(ct);   // D-257: parámetro INCIDENCIA_POST_SALIDA
         return View();
     }
@@ -225,7 +226,7 @@ public sealed class VigilanciaController : Controller
     }
 
     /// <summary>Proveedor: ingreso físico (la verificación de datos es el «Ingreso» normal). Exige que Almacén ya haya confirmado.</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermProveedor)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermProveedor, PermDespacho)]
     public async Task<IActionResult> ValidarIngreso([FromBody] ProveedorAtenderVM m, CancellationToken ct)
     {
         var r = await _prov.ValidarIngresoAsync(m.SolicitudId, User.UsuarioId(), ct);
@@ -233,7 +234,7 @@ public sealed class VigilanciaController : Controller
     }
 
     /// <summary>Proveedor ya verificado que se retira sin ingresar; el motivo es obligatorio y libera la exclusa si estaba reservada.</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermProveedor)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermProveedor, PermDespacho)]
     public async Task<IActionResult> RetiroSinIngreso([FromBody] ProveedorCancelarDispVM m, CancellationToken ct)
     {
         var r = await _prov.RetiroSinIngresoAsync(m.SolicitudId, m.Motivo, User.UsuarioId(), ct);
@@ -241,7 +242,7 @@ public sealed class VigilanciaController : Controller
     }
 
     /// <summary>D-225: ingreso físico de las personas marcadas (ya verificadas); respeta la capacidad de la exclusa.</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermProveedor)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermProveedor, PermDespacho)]
     public async Task<IActionResult> IngresoFisico([FromBody] ProveedorGrupoVM m, CancellationToken ct)
     {
         var r = await _prov.IngresoFisicoAsync(m.SolicitudId, m.PersonasIds, User.UsuarioId(), ct);
@@ -249,7 +250,7 @@ public sealed class VigilanciaController : Controller
     }
 
     /// <summary>D-225: las personas marcadas se retiran sin ingresar (motivo obligatorio).</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermProveedor)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermProveedor, PermDespacho)]
     public async Task<IActionResult> RetiroPersonas([FromBody] ProveedorGrupoVM m, CancellationToken ct)
     {
         var r = await _prov.RetiroPersonasAsync(m.SolicitudId, m.PersonasIds, m.Motivo, User.UsuarioId(), ct);

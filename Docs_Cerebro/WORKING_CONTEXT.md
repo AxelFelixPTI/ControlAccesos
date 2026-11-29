@@ -167,3 +167,11 @@ Nota 2026-10-30: `restaurar_bd.ps1` y `PRUEBAS_FASE1_HITO0.sql` corregidos (D-19
 **D-228 (datos de prueba por escenarios):** `DATOS_DEMO_ESCENARIOS.sql` y `LIMPIAR_DEMO_ESCENARIOS.sql` en HITO_02/00_BD (manuales, solo PostgreSQL). 35 solicitudes de los 3 tipos con todos los estados; marca DNI `7400NNNN`. No combinar con DATOS_DEMO_PROVEEDOR (exclusa única).
 
 **D-229 (correo por tipo):** `PlantillaCorreo.Armar` arma las filas según proveedor/contratista/visitante; proveedor muestra contacto como «Responsable de la entrega», empresa que recibe y rol de personas; contratista muestra días en tramos y horas aprox.
+
+
+## Despacho: capa .NET/web (D-278, 2026-11-29) — primera propuesta
+Hecho: DTOs, repo, servicio, SolicitudesController (crear/editar/opciones con `despacho` y `despachoConfig`), permisos y menú «Entregas», `comun.js`/`nueva.js`/detalle/coordinación, calendario con pestañas y tarjeta propia, endpoints de configuración de transporte.
+Falta: pantalla de transporte por empresa y de parámetros de modo, correos, manual, compilar, probar en navegador.
+
+## Despacho: ajustes D-279 (2026-11-29)
+Vista Día por defecto; «Atención culminada»; filtros rápidos fijos por rol (`pintarRapido` en proveedores.js, CSS `.pv-rapido`); catálogo `CAF_Empresa_Transporte` + `EmpresasTransporte?q=`; sin OF; contacto retráctil; bloqueo sin ingreso vehicular vía `permiteSinIngreso`. Ver D-279 y P-184/P-185.

@@ -329,6 +329,56 @@ public sealed class Srv_Solicitud : ISrv_Solicitud
         }
     }
 
+    public async Task<Result> DespachoDatosGuardarAsync(long solicitudId, Dto_Despacho_Datos dto, long usuarioId, CancellationToken ct = default)
+    {
+        try
+        {
+            var sp = await _repo.DespachoDatosGuardarAsync(solicitudId, dto, usuarioId, ct).ConfigureAwait(false);
+            return sp.Ok ? Result.Ok(sp.Mensaje) : Result.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "DESPACHO_DATOS_GUARDAR Solicitud ID={ID} ERROR", solicitudId);
+            return Result.Fail(ex.Message);
+        }
+    }
+
+    public async Task<Result> TransporteRucGuardarAsync(long solicitudId, string? ruc, long usuarioId, CancellationToken ct = default)
+    {
+        try
+        {
+            var sp = await _repo.TransporteRucGuardarAsync(solicitudId, ruc, usuarioId, ct).ConfigureAwait(false);
+            return sp.Ok ? Result.Ok(sp.Mensaje) : Result.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+        }
+        catch (Exception ex) { _logger.LogError(ex, "TRANSPORTE_RUC_GUARDAR Solicitud ID={ID} ERROR", solicitudId); return Result.Fail(ex.Message); }
+    }
+
+    public async Task<Result<List<Dto_Empresa_Transporte>>> EmpresasTransporteBuscarAsync(string texto, CancellationToken ct = default)
+    {
+        try { return await _repo.EmpresasTransporteBuscarAsync(texto, ct).ConfigureAwait(false); }
+        catch (Exception ex) { _logger.LogError(ex, "EMPRESA_TRANSPORTE_BUSCAR ERROR"); return Result<List<Dto_Empresa_Transporte>>.Fail(ex.Message); }
+    }
+
+    public async Task<Result<List<Dto_Despacho_Config>>> DespachoConfigListarAsync(CancellationToken ct = default)
+    {
+        try { return await _repo.DespachoConfigListarAsync(ct).ConfigureAwait(false); }
+        catch (Exception ex) { _logger.LogError(ex, "DESPACHO_CONFIG_LISTAR ERROR"); return Result<List<Dto_Despacho_Config>>.Fail(ex.Message); }
+    }
+
+    public async Task<Result> DespachoConfigGuardarAsync(long empresaId, string transportes, string predeterminado, long usuarioId, CancellationToken ct = default)
+    {
+        try
+        {
+            var sp = await _repo.DespachoConfigGuardarAsync(empresaId, transportes, predeterminado, usuarioId, ct).ConfigureAwait(false);
+            return sp.Ok ? Result.Ok(sp.Mensaje) : Result.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "DESPACHO_CONFIG_GUARDAR Empresa ID={ID} ERROR", empresaId);
+            return Result.Fail(ex.Message);
+        }
+    }
+
     public async Task<Result> CancelarAsync(long solicitudId, string? motivo, long usuarioId, CancellationToken ct = default)
     {
         try

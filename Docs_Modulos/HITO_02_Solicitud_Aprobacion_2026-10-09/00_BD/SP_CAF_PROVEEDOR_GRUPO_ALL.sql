@@ -61,7 +61,7 @@ BEGIN
         IF lv_n = 0 THEN
             "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN;
         END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_VIGILANCIA', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_VIGILANCIA', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para registrar el ingreso de proveedores.'; RETURN;
         END IF;
         SELECT COUNT(*), MAX("Activa"), MAX("Estado_Operativo") INTO lv_n, lv_act, lv_eop
@@ -196,7 +196,7 @@ BEGIN
         IF lv_n = 0 THEN
             "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN;
         END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_VIGILANCIA', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_VIGILANCIA', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para registrar el retiro de proveedores.'; RETURN;
         END IF;
         SELECT COUNT(*), MAX("Activa"), MAX("Estado_Operativo") INTO lv_n, lv_act, lv_eop

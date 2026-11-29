@@ -311,4 +311,9 @@ La columna **Registrado** es la fecha de la entrega en que apareció cada punto.
 | P-179 | **D-276:** ¿es correcta mi interpretación del transporte por empresa (PT/TA solo servicio tipo Cabify; TE/TS cliente o contratado)? | 2026-11-27 | Abierto |
 | P-180 | **D-276:** los conductores de despacho no exigen SCTR/EPP; la guía se revisa en la SALIDA. ¿Confirmar con Almacén/Vigilancia? | 2026-11-27 | Abierto |
 | P-181 | **D-276:** plantillas de correo aún hablan de OC/proveedor para despachos; falta capa .NET/web. Al subir «Reabrir» (2C-3i) a la rama pueden aparecer conflictos en archivos comunes. | 2026-11-27 | Abierto |
+| P-182 | **D-277:** el ingreso vehicular entre almaceneros (listas por sede), Coordinador de Almacén, Cerrar sin atención e Historial de Almacén siguen compartidos entre proveedores y despachos. Separarlos en la reorganización de licencias. | 2026-11-27 | Abierto |
 
+| P-183 | **D-278:** primera propuesta de Despacho en pantalla: revisar textos, orden de campos, pestañas y tarjeta. Falta: pantalla de transporte por empresa (Parámetros), parámetros de modo del dashboard y «sin ingreso vehicular», plantillas de correo (P-181), manual. C# sin compilar y sin ver en navegador. | 2026-11-29 | Abierto |
+
+| P-184 | **D-279:** revisar en navegador: vista Día por defecto, barra fija de filtros rápidos (¿tapa contenido en móvil?), tarjetas proveedor/despacho, formulario sin OF, empresa de transporte con autocompletado, bloqueo de «Sin ingreso vehicular». C# sin compilar. | 2026-11-29 | Abierto |
+| P-185 | **D-279:** en proveedor el RUC de la empresa de transporte se guarda en una llamada aparte (no atómica); si falla, la solicitud queda creada sin RUC. Evaluar moverlo dentro del SP de creación. Asignar la licencia `LIC_CAF_COORD_DESPACHO` a los coordinadores. | 2026-11-29 | Abierto |

@@ -70,6 +70,38 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
+-- 1-bis. ERP_CAF_FN_PERMISO_ENTREGA  (D-277)  permiso de Almacén / Vigilancia / Calendario según el FLUJO de la solicitud
+--   Recibe el permiso de PROVEEDORES (PER_CAF_PROVEEDOR_ALMACEN | _VIGILANCIA | _DASHBOARD). Si la solicitud es un DESPACHO exige el
+--   equivalente PER_CAF_DESPACHO_*. Sin solicitud (HV_ID_Solicitud nulo) devuelve 'Y' si tiene el de cualquiera de los dos flujos.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID" BIGINT, "HV_Permiso_Proveedor" VARCHAR, "HV_ID_Solicitud" BIGINT, "HV_ID_Catalogo_Sede" BIGINT)
+RETURNS CHAR(1)
+LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
+DECLARE
+    lv_des  VARCHAR(60);
+    lv_tcod VARCHAR(20);
+BEGIN
+    -- V1.0 2026-11-27 (D-277)
+    lv_des := CASE "HV_Permiso_Proveedor" WHEN 'PER_CAF_PROVEEDOR_ALMACEN'    THEN 'PER_CAF_DESPACHO_ALMACEN'
+                                          WHEN 'PER_CAF_PROVEEDOR_VIGILANCIA' THEN 'PER_CAF_DESPACHO_VIGILANCIA'
+                                          WHEN 'PER_CAF_PROVEEDOR_DASHBOARD'  THEN 'PER_CAF_DESPACHO_DASHBOARD' END;
+    IF lv_des IS NULL THEN
+        RETURN "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", "HV_Permiso_Proveedor", "HV_ID_Catalogo_Sede");
+    END IF;
+    IF "HV_ID_Solicitud" IS NULL THEN
+        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", "HV_Permiso_Proveedor", "HV_ID_Catalogo_Sede") = 'Y' THEN RETURN 'Y'; END IF;
+        RETURN "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", lv_des, "HV_ID_Catalogo_Sede");
+    END IF;
+    SELECT T."Codigo" INTO lv_tcod FROM "CAF_Solicitud" S JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso"
+     WHERE S."ID_Solicitud" = "HV_ID_Solicitud";
+    IF lv_tcod = 'DESPACHO' THEN
+        RETURN "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", lv_des, "HV_ID_Catalogo_Sede");
+    END IF;
+    RETURN "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", "HV_Permiso_Proveedor", "HV_ID_Catalogo_Sede");
+END;
+$$;
+
+-- -----------------------------------------------------------------------------
 -- 2. ERP_CAF_FN_ES_PROVEEDOR  (por solicitud-persona)
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION "ERP_CAF_FN_ES_PROVEEDOR"("HV_ID_Solicitud_Persona" BIGINT)
@@ -139,7 +171,7 @@ LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 BEGIN
     -- V1.0 2026-11-02
     IF "ERP_CAF_FN_ES_PROVEEDOR"("HV_ID_Solicitud_Persona") = 'Y' THEN
-        RETURN "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_VIGILANCIA', "HV_ID_Catalogo_Sede");
+        RETURN "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_VIGILANCIA', (SELECT SP."ID_Solicitud" FROM "CAF_Solicitud_Persona" SP WHERE SP."ID_Solicitud_Persona" = "HV_ID_Solicitud_Persona"), "HV_ID_Catalogo_Sede");
     END IF;
     RETURN "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PORTERIA_REGISTRAR', "HV_ID_Catalogo_Sede");
 END;
@@ -217,8 +249,11 @@ BEGIN
     IF lv_placa IS NOT NULL AND lv_placa !~ '^[A-Z0-9]{5,8}$' THEN RETURN 'La placa del vehículo debe tener de 5 a 8 letras o números.'; END IF;
     -- V1.2 2026-11-13 (D-237): la placa del conductor es obligatoria; el responsable lleva 1 a 5 celulares de 9 dígitos o más.
     IF lv_placa IS NULL AND COALESCE("ERP_CAF_PARAMETRO_VALOR"('PLACA_OBLIGATORIA'), 'Y') <> 'N' THEN RETURN 'Indique la placa del vehículo del conductor.'; END IF;   -- D-239: configurable
-    lv_tel := "ERP_CAF_FN_TELEFONOS_VALIDAR"("HV_Telefono");
-    IF lv_tel <> '' THEN RETURN lv_tel; END IF;
+    -- V1.3 2026-11-29 (D-279): el contacto del responsable es opcional; el par nombre + teléfono lo exige ERP_CAF_FN_CONTACTO_VALIDAR, aquí solo el formato si se escribió
+    IF NULLIF(TRIM(COALESCE("HV_Telefono", '')), '') IS NOT NULL THEN
+        lv_tel := "ERP_CAF_FN_TELEFONOS_VALIDAR"("HV_Telefono");
+        IF lv_tel <> '' THEN RETURN lv_tel; END IF;
+    END IF;
     SELECT COUNT(*) INTO lv_n FROM "CAF_GOVERNANCE"."Catalogo_Empresa_Grupo"
      WHERE "ID_Catalogo_Empresa_Grupo" = "HV_ID_Empresa_Destino" AND "Eliminado" = 'N' AND "Activo" = 'Y';
     IF lv_n = 0 THEN RETURN 'Indique la empresa del grupo que recibe la entrega.'; END IF;
@@ -684,7 +719,7 @@ BEGIN
         IF lv_n = 0 THEN
             "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN;
         END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para atender proveedores.'; RETURN;
         END IF;
         -- V3.1 2026-11-14 (D-238): con varias empresas la atención es por empresa (ERP_CAF_PROVEEDOR_ATENDER_EMPRESA)
@@ -775,7 +810,7 @@ BEGIN
         IF lv_n = 0 THEN
             "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud de proveedor no existe.'; RETURN;
         END IF;
-        IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) <> 'Y' THEN
+        IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_UsuarioID", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) <> 'Y' THEN
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'No tiene permiso para recepcionar proveedores.'; RETURN;
         END IF;
         -- V5.1 2026-11-14 (D-238): con varias empresas la recepción es por empresa; la completa la termina el SP de atención por empresa
@@ -901,6 +936,9 @@ BEGIN
         END IF;
         IF "HV_Clave" IN ('PROVEEDOR_PERMITE_SIN_INGRESO_VEHICULAR','DESPACHO_PERMITE_SIN_INGRESO_VEHICULAR') AND COALESCE("HV_Valor", '') NOT IN ('Y','N') THEN
             "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'Permitir «sin ingreso vehicular» debe ser Y o N.'; RETURN;
+        END IF;
+        IF "HV_Clave" = 'DESPACHO_SERVICIO_APP_NOMBRE' AND (NULLIF(TRIM(COALESCE("HV_Valor", '')), '') IS NULL OR LENGTH(TRIM("HV_Valor")) > 40) THEN
+            "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'El nombre del servicio por aplicación es obligatorio (hasta 40 caracteres).'; RETURN;
         END IF;
         IF "HV_Clave" = 'EXCLUSA_CAPACIDAD' AND COALESCE("HV_Valor", '') !~ '^([1-9][0-9]?|SIN_LIMITE)$' THEN
             "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'La capacidad debe ser un número entero de 1 a 99 o SIN_LIMITE.'; RETURN;

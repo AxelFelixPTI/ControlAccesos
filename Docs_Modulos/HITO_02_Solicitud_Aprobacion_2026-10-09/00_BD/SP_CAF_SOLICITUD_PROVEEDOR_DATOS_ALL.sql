@@ -59,6 +59,25 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
+-- 1b. ERP_CAF_FN_CONTACTO_VALIDAR   El contacto del responsable es OPCIONAL (D-279): sin nombre ni teléfono es correcto;
+--     si se registra, se exigen al menos el nombre y un teléfono válido ('' = correcto).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION "ERP_CAF_FN_CONTACTO_VALIDAR"("HV_Nombre" VARCHAR, "HV_Telefonos" VARCHAR)
+RETURNS VARCHAR(250)
+LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE
+    lv_n VARCHAR(200) := NULLIF(TRIM(COALESCE("HV_Nombre", '')), '');
+    lv_t VARCHAR(100) := NULLIF(TRIM(COALESCE("HV_Telefonos", '')), '');
+BEGIN
+    -- V1.0 2026-11-29
+    IF lv_n IS NULL AND lv_t IS NULL THEN RETURN ''; END IF;
+    IF lv_n IS NULL THEN RETURN 'Indique el nombre completo del responsable (o quite su teléfono).'; END IF;
+    IF LENGTH(lv_n) > 200 THEN RETURN 'El nombre del responsable no puede superar 200 caracteres.'; END IF;
+    RETURN "ERP_CAF_FN_TELEFONOS_VALIDAR"("HV_Telefonos");
+END;
+$$;
+
+-- -----------------------------------------------------------------------------
 -- 2. OC: «oc-35563, 35564;oc-35563» -> «OC-35563;35564»
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION "ERP_CAF_FN_OC_NORMALIZAR"("HV_Texto" VARCHAR)
@@ -191,7 +210,8 @@ BEGIN
 
         lv_err := "ERP_CAF_FN_PROVEEDOR_DATOS_VALIDAR"("HV_Numeros_OC", "HV_Empresa_Transportista", lv_fecha, "HV_Hora_Hasta", "HV_Contacto_Correos");
         IF lv_err <> '' THEN "HV_Codigo_Resp" := 400; "HV_Mensaje" := lv_err; RETURN; END IF;
-        lv_err := "ERP_CAF_FN_TELEFONOS_VALIDAR"((SELECT S."Contacto_Telefonos" FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = "HV_ID_Solicitud"));
+        lv_err := "ERP_CAF_FN_CONTACTO_VALIDAR"((SELECT S."Contacto_Nombre" FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = "HV_ID_Solicitud"),
+                                                (SELECT S."Contacto_Telefonos" FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = "HV_ID_Solicitud"));   -- D-279: contacto opcional
         IF lv_err <> '' THEN "HV_Codigo_Resp" := 400; "HV_Mensaje" := lv_err; RETURN; END IF;
 
         UPDATE "CAF_Solicitud"

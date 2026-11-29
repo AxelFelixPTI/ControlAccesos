@@ -46,7 +46,8 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
--- 2. Transportes permitidos para un conjunto de empresas: los que permiten TODAS (intersección). '' si no hay ninguno en común.
+-- 2. Transportes permitidos para un conjunto de empresas: los que permiten TODAS (intersección); si no hay ninguno en común,
+--    los que permite ALGUNA (unión), para que el solicitante elija (D-279).
 --    HV_IDs_Empresa: «1,3». Orden de salida: SERVICIO_APP, PROPIO_CLIENTE, CONTRATADO.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION "ERP_CAF_FN_DESPACHO_TRANSPORTES"("HV_IDs_Empresa" VARCHAR)
@@ -72,6 +73,16 @@ BEGIN
                            FROM "CAF_Despacho_Config_Empresa" C
                           WHERE C."ID_Catalogo_Empresa_Grupo" = E AND C."Eliminado" = 'N'), 1) > 0;
         IF lv_ok = lv_n THEN lv_r := lv_r || CASE WHEN lv_r = '' THEN '' ELSE ';' END || lv_t; END IF;
+    END LOOP;
+    IF lv_r <> '' THEN RETURN lv_r; END IF;
+    -- V1.1 2026-11-29 (D-279): sin ningún transporte en común, se ofrecen TODOS los que permite alguna de las empresas (el solicitante elige)
+    FOREACH lv_t IN ARRAY ARRAY['SERVICIO_APP','PROPIO_CLIENTE','CONTRATADO'] LOOP
+        SELECT COUNT(*) INTO lv_ok
+          FROM UNNEST(lv_ids) AS E
+         WHERE COALESCE((SELECT POSITION(';' || lv_t || ';' IN ';' || C."Transportes_Permitidos" || ';')
+                           FROM "CAF_Despacho_Config_Empresa" C
+                          WHERE C."ID_Catalogo_Empresa_Grupo" = E AND C."Eliminado" = 'N'), 1) > 0;
+        IF lv_ok > 0 THEN lv_r := lv_r || CASE WHEN lv_r = '' THEN '' ELSE ';' END || lv_t; END IF;
     END LOOP;
     RETURN lv_r;
 END;
@@ -184,20 +195,23 @@ $$;
 
 -- -----------------------------------------------------------------------------
 -- 6. Datos propios del despacho ('' si está bien o el mensaje)
---    OF obligatoria (1 a 5); OV y orden opcionales (1 a 5); transporte resuelto y válido; con transporte del cliente o contratado por
---    la empresa se exige la empresa transportista y, en el conductor principal, el RUC (SERVICIO_APP solo pide nombre, DNI y placa).
+--    OF obligatoria (1 a 5) salvo «sin OF» (entonces, descripción); OV y orden opcionales (1 a 5); transporte resuelto y válido;
+--    con transporte contratado la empresa y su RUC son opcionales pero van juntos (D-279).
 -- -----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS "ERP_CAF_FN_DESPACHO_DATOS_VALIDAR";   -- HANA: DROP FUNCTION ... (firma anterior) antes de crear la nueva
 CREATE OR REPLACE FUNCTION "ERP_CAF_FN_DESPACHO_DATOS_VALIDAR"(
-    "HV_Numeros_OF"            VARCHAR,
-    "HV_Numeros_OV"            VARCHAR,
-    "HV_Numeros_Orden"         VARCHAR,
-    "HV_IDs_Empresa"           VARCHAR,
-    "HV_Transporte"            VARCHAR,      -- el pedido por el solicitante (puede ir vacío)
-    "HV_Empresa_Transportista" VARCHAR,
-    "HV_Ruc_Principal"         VARCHAR,
-    "HV_Fecha_Hora_Prevista"   TIMESTAMP,
-    "HV_Hora_Hasta"            VARCHAR,
-    "HV_Contacto_Correos"      VARCHAR
+    "HV_Numeros_OF"                VARCHAR,
+    "HV_Numeros_OV"                VARCHAR,
+    "HV_Numeros_Orden"             VARCHAR,
+    "HV_Sin_OF"                    VARCHAR,      -- 'Y' = despacho sin OF: se pide una descripción en su lugar
+    "HV_Descripcion"               VARCHAR,
+    "HV_IDs_Empresa"               VARCHAR,
+    "HV_Transporte"                VARCHAR,      -- el pedido por el solicitante (puede ir vacío)
+    "HV_Empresa_Transportista"     VARCHAR,
+    "HV_Empresa_Transportista_RUC" VARCHAR,
+    "HV_Fecha_Hora_Prevista"       TIMESTAMP,
+    "HV_Hora_Hasta"                VARCHAR,
+    "HV_Contacto_Correos"          VARCHAR
 )
 RETURNS VARCHAR(250)
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
@@ -205,10 +219,19 @@ DECLARE
     lv_err VARCHAR(250);
     lv_tr  VARCHAR(20);
     lv_h   VARCHAR(10);
+    lv_d   VARCHAR(300);
 BEGIN
-    -- V1.0 2026-11-27
-    lv_err := "ERP_CAF_FN_NUMEROS_DOC_VALIDAR"("HV_Numeros_OF", 'OF', 'Y', 5);
-    IF lv_err <> '' THEN RETURN lv_err; END IF;
+    -- V1.1 2026-11-29 (D-279): OF o descripción; empresa de transporte y RUC opcionales (juntos); solo el transporte contratado los usa
+    IF COALESCE("HV_Sin_OF", 'N') NOT IN ('Y','N') THEN RETURN 'Indique si el despacho es sin OF (Sí o No).'; END IF;
+    IF COALESCE("HV_Sin_OF", 'N') = 'Y' THEN
+        lv_d := NULLIF(TRIM(COALESCE("HV_Descripcion", '')), '');
+        IF lv_d IS NULL OR LENGTH(lv_d) < 3 THEN RETURN 'Describa qué se despacha (el despacho es sin OF).'; END IF;
+        IF LENGTH(lv_d) > 300 THEN RETURN 'La descripción no puede superar 300 caracteres.'; END IF;
+        IF "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OF") IS NOT NULL THEN RETURN 'Un despacho sin OF no lleva números de OF: quítelos o desmarque «sin OF».'; END IF;
+    ELSE
+        lv_err := "ERP_CAF_FN_NUMEROS_DOC_VALIDAR"("HV_Numeros_OF", 'OF', 'Y', 5);
+        IF lv_err <> '' THEN RETURN lv_err; END IF;
+    END IF;
     lv_err := "ERP_CAF_FN_NUMEROS_DOC_VALIDAR"("HV_Numeros_OV", 'OV', 'N', 5);
     IF lv_err <> '' THEN RETURN lv_err; END IF;
     lv_err := "ERP_CAF_FN_NUMEROS_DOC_VALIDAR"("HV_Numeros_Orden", 'orden', 'N', 5);
@@ -217,20 +240,13 @@ BEGIN
     lv_tr := "ERP_CAF_FN_DESPACHO_TRANSPORTE_RESOLVER"("HV_IDs_Empresa", "HV_Transporte");
     IF lv_tr IS NULL THEN
         IF "ERP_CAF_FN_DESPACHO_TRANSPORTES"("HV_IDs_Empresa") = '' THEN
-            RETURN 'Las empresas elegidas no tienen un tipo de transporte en común: haga una solicitud por empresa.';
+            RETURN 'Las empresas elegidas no tienen un tipo de transporte configurado: consulte con la administración.';
         END IF;
         RETURN 'Elija un tipo de transporte válido para la(s) empresa(s) del despacho.';
     END IF;
-    IF lv_tr IN ('PROPIO_CLIENTE','CONTRATADO') THEN
-        IF NULLIF(TRIM(COALESCE("HV_Empresa_Transportista", '')), '') IS NULL THEN
-            RETURN 'Indique la empresa de transporte (con transporte del cliente o contratado se exige).';
-        END IF;
-        IF NULLIF(TRIM(COALESCE("HV_Ruc_Principal", '')), '') IS NULL THEN
-            RETURN 'Indique el RUC de la empresa de transporte del conductor principal.';
-        END IF;
-    END IF;
-    IF LENGTH(TRIM(COALESCE("HV_Empresa_Transportista", ''))) > 200 THEN
-        RETURN 'La empresa de transporte no puede superar 200 caracteres.';
+    IF lv_tr = 'CONTRATADO' THEN
+        lv_err := "ERP_CAF_FN_EMPRESA_TRANSPORTE_VALIDAR"("HV_Empresa_Transportista", "HV_Empresa_Transportista_RUC");
+        IF lv_err <> '' THEN RETURN lv_err; END IF;
     END IF;
     lv_h := NULLIF(TRIM(COALESCE("HV_Hora_Hasta", '')), '');
     IF lv_h IS NOT NULL THEN
@@ -250,6 +266,7 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 7. ERP_CAF_SOLICITUD_CREAR_DESPACHO
 -- -----------------------------------------------------------------------------
+DROP PROCEDURE IF EXISTS "ERP_CAF_SOLICITUD_CREAR_DESPACHO";   -- HANA: DROP PROCEDURE de la firma anterior
 CREATE OR REPLACE PROCEDURE "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(
     IN    "HV_ID_Catalogo_Sede"         BIGINT,
     IN    "HV_Fecha_Hora_Prevista"      TIMESTAMP,
@@ -269,6 +286,9 @@ CREATE OR REPLACE PROCEDURE "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(
     IN    "HV_Empresa_Transportista"    VARCHAR(200),
     IN    "HV_Hora_Hasta"               VARCHAR(5),
     IN    "HV_Contacto_Correos"         VARCHAR(500),
+    IN    "HV_Sin_OF"                   CHAR(1),          -- 'Y' = despacho sin OF (D-279)
+    IN    "HV_Descripcion"              VARCHAR(300),     -- qué se despacha cuando no hay OF
+    IN    "HV_Empresa_Transportista_RUC" VARCHAR(11),
     IN    "HV_UsuarioID"                BIGINT,
     INOUT "HV_ID_Solicitud_Result"      BIGINT DEFAULT NULL,
     INOUT "HV_Codigo_Solicitud_Result"  VARCHAR(20) DEFAULT NULL,
@@ -346,9 +366,9 @@ BEGIN
         lv_p_lic := NULLIF(TRIM(SPLIT_PART(lv_reg, CHR(31), 7)), '');
 
         -- Datos propios del despacho y teléfonos (antes de crear nada)
-        lv_err := "ERP_CAF_FN_DESPACHO_DATOS_VALIDAR"("HV_Numeros_OF", "HV_Numeros_OV", "HV_Numeros_Orden", lv_emp, "HV_Transporte",
-                                                      "HV_Empresa_Transportista", lv_p_ruc, "HV_Fecha_Hora_Prevista", "HV_Hora_Hasta", "HV_Contacto_Correos");
-        IF lv_err = '' THEN lv_err := "ERP_CAF_FN_TELEFONOS_VALIDAR"("HV_Contacto_Telefonos"); END IF;
+        lv_err := "ERP_CAF_FN_DESPACHO_DATOS_VALIDAR"("HV_Numeros_OF", "HV_Numeros_OV", "HV_Numeros_Orden", "HV_Sin_OF", "HV_Descripcion", lv_emp, "HV_Transporte",
+                                                      "HV_Empresa_Transportista", "HV_Empresa_Transportista_RUC", "HV_Fecha_Hora_Prevista", "HV_Hora_Hasta", "HV_Contacto_Correos");
+        IF lv_err = '' THEN lv_err := "ERP_CAF_FN_CONTACTO_VALIDAR"("HV_Contacto_Nombre", "HV_Contacto_Telefonos"); END IF;   -- D-279: el contacto es opcional; si se escribe, nombre y teléfono
         IF lv_err <> '' THEN "HV_Codigo_Resp" := 400; "HV_Mensaje" := lv_err; RETURN; END IF;
         lv_tr := "ERP_CAF_FN_DESPACHO_TRANSPORTE_RESOLVER"(lv_emp, "HV_Transporte");
 
@@ -369,14 +389,20 @@ BEGIN
         END IF;
 
         UPDATE "CAF_Solicitud"
-           SET "Numeros_OF"            = "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OF"),
+           SET "Numeros_OF"            = CASE WHEN COALESCE("HV_Sin_OF", 'N') = 'Y' THEN NULL ELSE "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OF") END,
+               "Despacho_Sin_OF"       = COALESCE("HV_Sin_OF", 'N'),
+               "Despacho_Descripcion"  = CASE WHEN COALESCE("HV_Sin_OF", 'N') = 'Y' THEN TRIM("HV_Descripcion") ELSE NULL END,
                "Numeros_OV"            = "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OV"),
                "Numeros_Orden"         = "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_Orden"),
                "Despacho_Transporte"   = lv_tr,
-               "Empresa_Transportista" = NULLIF(TRIM("HV_Empresa_Transportista"), ''),
+               "Empresa_Transportista" = CASE WHEN lv_tr = 'CONTRATADO' THEN NULLIF(TRIM(COALESCE("HV_Empresa_Transportista", '')), '') ELSE NULL END,
+               "Empresa_Transportista_RUC" = CASE WHEN lv_tr = 'CONTRATADO' THEN NULLIF(TRIM(COALESCE("HV_Empresa_Transportista_RUC", '')), '') ELSE NULL END,
                "Hora_Hasta_Prevista"   = CASE WHEN NULLIF(TRIM(COALESCE("HV_Hora_Hasta", '')), '') IS NULL THEN NULL ELSE CAST(TRIM("HV_Hora_Hasta") AS TIME) END,
                "Contacto_Correos"      = NULLIF(TRIM("HV_Contacto_Correos"), '')
          WHERE "ID_Solicitud" = "HV_ID_Solicitud_Result";
+        IF lv_tr = 'CONTRATADO' THEN   -- la empresa de transporte entra al catálogo para sugerirla la próxima vez
+            CALL "ERP_CAF_EMPRESA_TRANSPORTE_REGISTRAR"("HV_Empresa_Transportista_RUC", "HV_Empresa_Transportista", "HV_UsuarioID");
+        END IF;
 
         UPDATE "CAF_Solicitud_Transportista" T SET "Nombre" = lv_p_nom
          WHERE T."ID_Solicitud" = "HV_ID_Solicitud_Result"
@@ -409,6 +435,7 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 8. Edición de los datos propios del despacho (el dueño; antes de que llegue la primera persona)
 -- -----------------------------------------------------------------------------
+DROP PROCEDURE IF EXISTS "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR";   -- HANA: DROP PROCEDURE de la firma anterior
 CREATE OR REPLACE PROCEDURE "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(
     IN    "HV_ID_Solicitud"          BIGINT,
     IN    "HV_Numeros_OF"            VARCHAR(200),
@@ -418,6 +445,9 @@ CREATE OR REPLACE PROCEDURE "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR"(
     IN    "HV_Empresa_Transportista" VARCHAR(200),
     IN    "HV_Hora_Hasta"            VARCHAR(5),
     IN    "HV_Contacto_Correos"      VARCHAR(500),
+    IN    "HV_Sin_OF"                CHAR(1),
+    IN    "HV_Descripcion"           VARCHAR(300),
+    IN    "HV_Empresa_Transportista_RUC" VARCHAR(11),
     IN    "HV_UsuarioID"             BIGINT,
     INOUT "HV_Codigo_Resp"           INT DEFAULT NULL,
     INOUT "HV_Mensaje"               VARCHAR(250) DEFAULT NULL
@@ -430,7 +460,6 @@ DECLARE
     lv_estado VARCHAR(20);
     lv_fecha  TIMESTAMP;
     lv_emp    VARCHAR(100);
-    lv_ruc    VARCHAR(11);
     lv_tr     VARCHAR(20);
     lv_c      INT;
     lv_m      VARCHAR(250);
@@ -442,8 +471,8 @@ BEGIN
     BEGIN
         IF "HV_UsuarioID" IS NULL OR "HV_UsuarioID" < 0 THEN "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'Usuario no válido.'; RETURN; END IF;
         UPDATE "CAF_Solicitud" SET "UpdateDate" = "UpdateDate" WHERE "ID_Solicitud" = "HV_ID_Solicitud";   -- serializa por solicitud
-        SELECT COUNT(*), MAX(TA."Codigo"), MAX(S."ID_Usuario_Solicitante"), MAX(S."Estado"), MAX(S."Fecha_Hora_Prevista"), MAX(S."Proveedor_RUC")
-          INTO lv_n, lv_tipo, lv_owner, lv_estado, lv_fecha, lv_ruc
+        SELECT COUNT(*), MAX(TA."Codigo"), MAX(S."ID_Usuario_Solicitante"), MAX(S."Estado"), MAX(S."Fecha_Hora_Prevista")
+          INTO lv_n, lv_tipo, lv_owner, lv_estado, lv_fecha
           FROM "CAF_Solicitud" S JOIN "Catalogo_Tipo_Acceso" TA ON TA."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso"
          WHERE S."ID_Solicitud" = "HV_ID_Solicitud" AND S."Eliminado" = 'N';
         IF lv_n = 0 THEN "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud no existe.'; RETURN; END IF;
@@ -454,24 +483,30 @@ BEGIN
         IF lv_n > 0 THEN "HV_Codigo_Resp" := 409; "HV_Mensaje" := 'Ya ingresó una persona: estos datos no se cambian.'; RETURN; END IF;
 
         lv_emp := "ERP_CAF_FN_EMPRESAS_SOLICITUD"("HV_ID_Solicitud", 'I');
-        lv_err := "ERP_CAF_FN_DESPACHO_DATOS_VALIDAR"("HV_Numeros_OF", "HV_Numeros_OV", "HV_Numeros_Orden", lv_emp, "HV_Transporte",
-                                                      "HV_Empresa_Transportista", lv_ruc, lv_fecha, "HV_Hora_Hasta", "HV_Contacto_Correos");
+        lv_err := "ERP_CAF_FN_DESPACHO_DATOS_VALIDAR"("HV_Numeros_OF", "HV_Numeros_OV", "HV_Numeros_Orden", "HV_Sin_OF", "HV_Descripcion", lv_emp, "HV_Transporte",
+                                                      "HV_Empresa_Transportista", "HV_Empresa_Transportista_RUC", lv_fecha, "HV_Hora_Hasta", "HV_Contacto_Correos");
         IF lv_err <> '' THEN "HV_Codigo_Resp" := 400; "HV_Mensaje" := lv_err; RETURN; END IF;
         lv_tr := "ERP_CAF_FN_DESPACHO_TRANSPORTE_RESOLVER"(lv_emp, "HV_Transporte");
 
         UPDATE "CAF_Solicitud"
-           SET "Numeros_OF"            = "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OF"),
+           SET "Numeros_OF"            = CASE WHEN COALESCE("HV_Sin_OF", 'N') = 'Y' THEN NULL ELSE "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OF") END,
+               "Despacho_Sin_OF"       = COALESCE("HV_Sin_OF", 'N'),
+               "Despacho_Descripcion"  = CASE WHEN COALESCE("HV_Sin_OF", 'N') = 'Y' THEN TRIM("HV_Descripcion") ELSE NULL END,
                "Numeros_OV"            = "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OV"),
                "Numeros_Orden"         = "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_Orden"),
                "Despacho_Transporte"   = lv_tr,
-               "Empresa_Transportista" = NULLIF(TRIM("HV_Empresa_Transportista"), ''),
+               "Empresa_Transportista" = CASE WHEN lv_tr = 'CONTRATADO' THEN NULLIF(TRIM(COALESCE("HV_Empresa_Transportista", '')), '') ELSE NULL END,
+               "Empresa_Transportista_RUC" = CASE WHEN lv_tr = 'CONTRATADO' THEN NULLIF(TRIM(COALESCE("HV_Empresa_Transportista_RUC", '')), '') ELSE NULL END,
                "Hora_Hasta_Prevista"   = CASE WHEN NULLIF(TRIM(COALESCE("HV_Hora_Hasta", '')), '') IS NULL THEN NULL ELSE CAST(TRIM("HV_Hora_Hasta") AS TIME) END,
                "Contacto_Correos"      = NULLIF(TRIM("HV_Contacto_Correos"), ''),
                "UsuarioID_Update"      = "HV_UsuarioID", "UpdateDate" = CURRENT_TIMESTAMP
          WHERE "ID_Solicitud" = "HV_ID_Solicitud";
+        IF lv_tr = 'CONTRATADO' THEN
+            CALL "ERP_CAF_EMPRESA_TRANSPORTE_REGISTRAR"("HV_Empresa_Transportista_RUC", "HV_Empresa_Transportista", "HV_UsuarioID");
+        END IF;
 
         CALL "ERP_CAF_EVENTO_REGISTRAR"('SOLICITUD', "HV_ID_Solicitud", "HV_ID_Solicitud", 'EDITAR',
-             'Actualizó la OF, la OV, el número de orden, el transporte, la franja horaria o el correo del responsable del despacho', "HV_UsuarioID", lv_c, lv_m);
+             'Actualizó la OF (o su descripción), la OV, el número de orden, el transporte, la franja horaria o el correo del responsable del despacho', "HV_UsuarioID", lv_c, lv_m);
         IF lv_c <> 100 THEN RAISE EXCEPTION 'evento: %', lv_m; END IF;
 
         "HV_Codigo_Resp" := 100;

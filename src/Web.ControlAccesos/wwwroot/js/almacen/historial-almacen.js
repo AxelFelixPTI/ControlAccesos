@@ -23,7 +23,7 @@
     function fechaHora(s) { return s ? SOL.fechaLarga(s.substring(0, 10)) + ' ' + s.substring(11) : ''; }
     function vacio(msg) { cuerpo.textContent = ''; cuerpo.appendChild(el('tr', {}, [el('td', { colspan: '9', class: 'vacio', text: msg })])); }
 
-    var ENTREGA = { PROGRAMADO: ['Programado', 'c-line'], EN_ESPERA: ['En espera', 'c-pend'], INGRESO: ['Ingresó', 'c-obs'], EN_ATENCION: ['En atención', 'c-obs'], RECEPCIONADO: ['Recepción culminada', 'c-ok'],
+    var ENTREGA = { PROGRAMADO: ['Programado', 'c-line'], EN_ESPERA: ['En espera', 'c-pend'], INGRESO: ['Ingresó', 'c-obs'], EN_ATENCION: ['En atención', 'c-obs'], RECEPCIONADO: ['Atención culminada', 'c-ok'],
                     SALIO: ['Salió', 'c-ok'], CIERRE_FORZADO: ['Cierre forzado', 'c-rec'], NO_SE_PRESENTO: ['No se presentó', 'c-rec'] };
     function sub(t, cls) { return el('div', { class: cls || 'ha-sub', text: t }); }
     function mismoDia(a, b) { return a && b && a.substring(0, 10) === b.substring(0, 10); }

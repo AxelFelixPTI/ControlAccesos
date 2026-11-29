@@ -104,7 +104,17 @@ public sealed class SolicitudGuardarVM
     public List<string>? NumerosOc { get; set; }           // D-237: proveedor: OC de la entrega (al menos una). Nulo = no es proveedor
     private string? _empresaTransportista;
     public string? EmpresaTransportista { get => _empresaTransportista; set => _empresaTransportista = Mayus.De(value); }      // D-237: proveedor: vacía = el mismo proveedor transporta (HoraHasta = fin de la franja estimada)
-    public List<TransportistaVM> Transportistas { get; set; } = new();   // proveedor, solo al crear
+    public List<TransportistaVM> Transportistas { get; set; } = new();   // proveedor y despacho, solo al crear
+    // D-276 (despacho): la web manda la lista de OF aunque vaya vacía (nulo = no es despacho). Empresa = cliente / destino; EmpresasIds = empresas que despachan.
+    public List<string>? NumerosOf { get; set; }
+    public List<string>? NumerosOv { get; set; }
+    public List<string>? NumerosOrden { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("sinOf")]
+    public bool DespachoSinOf { get; set; }            // D-279: despacho sin OF (en su lugar, una descripción)
+    [System.Text.Json.Serialization.JsonPropertyName("descripcionDespacho")]
+    public string? DespachoDescripcion { get; set; }
+    public string? EmpresaTransportistaRuc { get; set; }   // RUC de la empresa transportista (con su nombre en EmpresaTransportista)
+    public string? Transporte { get; set; }            // SERVICIO_APP | PROPIO_CLIENTE | CONTRATADO (vacío = el de la empresa)
     public List<SubtipoPersonaVM> Subtipos { get; set; } = new();         // D-234: rol de cada persona, solo al crear
     public List<string>? Dias { get; set; }                // contratista por franja (D-227): «AAAA-MM-DD», solo al crear
     public string? HoraDesde { get; set; }                 // contratista: horario opcional «HH:mm»

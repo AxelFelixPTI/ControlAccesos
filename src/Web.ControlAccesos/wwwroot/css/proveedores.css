@@ -184,3 +184,28 @@
 .pv-placas{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 0 26px;font-size:12px}
 .pv-placas-t{flex-basis:100%;color:var(--muted,#667)}
 .pv-placa{padding:2px 8px;border:1px solid var(--line,#d5dbe3);border-radius:10px;background:var(--bg-soft,#f4f6f9)}
+
+/* D-276/D-279: pestañas, tarjeta de despacho y filtros rápidos fijos */
+.pv-tabs { display: inline-flex; gap: 2px; margin-right: .75rem; }
+.pv-tab { border: 1px solid var(--borde, #cbd5e1); background: transparent; padding: .3rem .75rem; cursor: pointer; font: inherit; }
+.pv-tab:first-child { border-radius: 6px 0 0 6px; } .pv-tab:last-child { border-radius: 0 6px 6px 0; }
+.pv-tab.on { background: #1e3a5f; color: #fff; border-color: #1e3a5f; }
+.pv-tipo { font-size: .68rem; font-weight: 700; letter-spacing: .04em; padding: .1rem .45rem; border-radius: 4px; white-space: nowrap; }
+.pv-tipo-prov { background: #e0ecf8; color: #1e3a5f; border: 1px solid #9db9d8; }
+.pv-tipo-desp { background: #c2410c; color: #fff; border: 1px solid #9a3412; }
+/* Despacho: borde grueso, fondo anaranjado y línea bajo el encabezado, para no confundirlo con una entrega de proveedor */
+.pv-card.pv-despacho { border-left: 7px solid #c2410c; background: linear-gradient(180deg, rgba(194,65,12,.16), rgba(194,65,12,.05) 60%); }
+.pv-card.pv-despacho .pv-card-h { border-bottom: 2px solid rgba(194,65,12,.4); padding-bottom: .35rem; margin-bottom: .35rem; }
+/* Filtros rápidos: barra fija al pie, siempre a mano */
+.pv-con-rapido { padding-bottom: 5rem; }
+.pv-rapido { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 40; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center;
+    max-width: calc(100vw - 2rem); padding: .5rem .75rem; background: var(--fondo-tarjeta, #fff); border: 1px solid var(--borde, #cbd5e1); border-radius: 999px; box-shadow: 0 6px 24px rgba(15, 23, 42, .25); }
+.pv-rap { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .85rem; border-radius: 999px; border: 2px solid var(--borde, #cbd5e1); background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
+.pv-rap b { min-width: 1.5rem; text-align: center; padding: 0 .35rem; border-radius: 999px; background: #1e3a5f; color: #fff; font-size: .8rem; }
+.pv-rap.on { background: #1e3a5f; color: #fff; border-color: #1e3a5f; }
+.pv-rap.on b { background: #fff; color: #1e3a5f; }
+.pv-rap-x { border: 0; background: transparent; cursor: pointer; font: inherit; text-decoration: underline; color: inherit; }
+/* D-279b: la etiqueta de tipo va en su propia fila; el nombre de la empresa ocupa el ancho disponible */
+.pv-tipo-fila { margin-bottom: .3rem; }
+.pv-card-h { flex-wrap: wrap; }
+.pv-card-h > b { flex: 1 1 8rem; min-width: 8rem; overflow-wrap: anywhere; }

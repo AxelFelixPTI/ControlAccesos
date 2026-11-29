@@ -7,7 +7,10 @@
     var raiz = document.getElementById('caf-prov');
     if (!raiz) return;
     var el = CAF.el, d = raiz.dataset, almacen = d.puedeAlmacen === 'Y';
-    var vista = 'SEMANA', ancla = lunes(new Date()), anclado = false, hoy = null, datos = [], exclusa = null, cupos = [], ingresoVeh = [], plazasVeh = [], avisadas = {}, cargado = { desde: '', hasta: '' }, secuencia = 0;
+    // D-276: pestañas Proveedores / Despachos / Todas según las licencias de quien mira (una sola → sin pestañas)
+    var verProv = d.verProv !== 'N', verDesp = d.verDesp === 'Y', conPestanas = verProv && verDesp;
+    var vista = 'DIA', ancla = new Date(), permite = { proveedor: true, despacho: false },   // D-279: por defecto la vista Día; «permite» = sin ingreso vehicular por tipo
+         anclado = false, hoy = null, datos = [], exclusa = null, cupos = [], ingresoVeh = [], plazasVeh = [], avisadas = {}, cargado = { desde: '', hasta: '' }, secuencia = 0;
     var cal = document.getElementById('pv-cal'), titulo = document.getElementById('pv-titulo'), hora = document.getElementById('pv-hora');
     var avExc = document.getElementById('pv-exclusa');
 
@@ -20,7 +23,7 @@
         INGRESO: ['Ingreso', 'st-ing', 'st-ing', 'Ya ingresó físicamente; espera que Almacén inicie la atención.'],
         EN_ATENCION: ['En atención', 'st-aten', 'st-aten', 'Almacén lo está recibiendo en la exclusa.'],
         PAUSADA: ['Pausada', 'st-pau', 'st-pau', 'En atención, pero todas las empresas que ya se iniciaron están detenidas; falta reanudarlas o terminarlas.'],
-        RECEPCIONADO: ['Recepción culminada', 'st-rec', 'st-rec', 'Almacén terminó; sigue dentro hasta que Vigilancia registre su salida.'],
+        RECEPCIONADO: ['Atención culminada', 'st-rec', 'st-rec', 'Almacén terminó; sigue dentro hasta que Vigilancia registre su salida.'],
         SALIO: ['Salió', 'st-sal', 'st-sal', 'Entrega cerrada.'],
         NO_SE_PRESENTO: ['No se presentó', 'st-nop', 'st-nop', 'No llegó en el día.'],
         CIERRE_FORZADO: ['Cierre forzado', 'st-cie', 'st-cie', 'El día terminó sin registrar su salida: el sistema la cerró y liberó la exclusa.'],
@@ -37,11 +40,11 @@
 
     function leerFiltro() {
         var q = new URLSearchParams(location.search);
-        return { q: (q.get('q') || '').slice(0, 60), emp: q.get('emp') || '', est: q.get('est') || '', fec: /^\d{4}-\d{2}-\d{2}$/.test(q.get('fec') || '') ? q.get('fec') : '' };
+        return { rap: '', tipo: ['PROVEEDOR', 'DESPACHO'].indexOf(q.get('tipo')) >= 0 ? q.get('tipo') : '', q: (q.get('q') || '').slice(0, 60), emp: q.get('emp') || '', est: q.get('est') || '', fec: /^\d{4}-\d{2}-\d{2}$/.test(q.get('fec') || '') ? q.get('fec') : '' };
     }
     function guardarFiltro() {
         var q = new URLSearchParams(location.search);
-        ['q', 'emp', 'est', 'fec'].forEach(function (k) { if (filtro[k]) q.set(k, filtro[k]); else q.delete(k); });
+        ['tipo', 'q', 'emp', 'est', 'fec'].forEach(function (k) { if (filtro[k]) q.set(k, filtro[k]); else q.delete(k); });
         try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch (x) { /* sin historial: no pasa nada */ }
     }
     // Búsqueda libre: OC, empresa (proveedor o transportista), solicitante, conductor (nombre o documento) y placa. Sin tildes ni mayúsculas;
@@ -51,14 +54,40 @@
     function coincideTexto(e) {
         var q = norm(filtro.q).trim();
         if (!q) return true;
-        var oc = (e.numerosOc || []).join(' ');
+        var oc = (e.numerosOc || []).concat(e.numerosOf || [], e.numerosOv || [], e.numerosOrden || []).join(' ');
         var pajar = norm([oc, e.empresa, e.solicitante, e.empresaTransportista, e.transportista, e.documento, e.placa].join(' | '));
         if (pajar.indexOf(q) >= 0) return true;
         var qc = compacto(q);
         return qc.length >= 2 && compacto([oc, e.placa, e.documento].join(' ')).indexOf(qc) >= 0;
     }
+    // D-279: filtros rápidos fijos en pantalla, según quién mira. Almacén (y quien no es solo Vigilancia): lo que requiere su acción; Vigilancia: programadas y con atención culminada.
+    var vigilar = d.puedeVigilar === 'Y';
+    function enReserva(e) { return !!(exclusa && (exclusa.plazas || []).some(function (z) { return z.id === e.id; })); }
+    var RAPIDOS = [].concat(
+        (almacen || !vigilar) ? [['ESP', 'En espera', function (e) { return e.estado === 'EN_ESPERA' || e.estado === 'INGRESO'; }, 'st-esp'],
+                                 ['ATE', 'En atención', function (e) { return estadoVisual(e) === 'EN_ATENCION'; }, 'st-aten'],
+                                 ['PAU', 'Pausado', function (e) { return estadoVisual(e) === 'PAUSADA'; }, 'st-pau']] : [],
+        vigilar ? [['PRO', 'Programado', function (e) { return e.estado === 'PROGRAMADO'; }, 'st-prog'],
+                   ['CUL', 'Atención culminada', function (e) { return e.estado === 'RECEPCIONADO'; }, 'st-rec']] : [],
+        [['EXC', 'Ocupa exclusa', enReserva, 'st-exc']]);
+    function rapido(e) { var r = RAPIDOS.filter(function (x) { return x[0] === filtro.rap; })[0]; return !r || r[2](e); }
+    function pasaSinRapido(e) {
+        return (!conPestanas || !filtro.tipo || e.tipo === filtro.tipo) && (conPestanas || (verDesp ? e.tipo === 'DESPACHO' : e.tipo !== 'DESPACHO')) && coincideTexto(e) && (!filtro.emp || codigos(e).indexOf(filtro.emp) >= 0) && (!filtro.est || estadoVisual(e) === filtro.est) && (!filtro.fec || e.fecha === filtro.fec);
+    }
+    function pintarRapido() {
+        var c = document.getElementById('pv-rapido');
+        if (!c) { c = el('div', { class: 'pv-rapido', id: 'pv-rapido', role: 'toolbar', 'aria-label': 'Filtros rápidos' }); document.body.appendChild(c); raiz.classList.add('pv-con-rapido'); }
+        c.textContent = '';
+        RAPIDOS.forEach(function (r) {
+            var n = datos.filter(function (e) { return pasaSinRapido(e) && r[2](e); }).length;
+            var on = filtro.rap === r[0];
+            c.appendChild(el('button', { type: 'button', class: 'pv-rap ' + r[3] + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', title: on ? 'Quitar el filtro' : 'Ver solo: ' + r[1],
+                onclick: function () { filtro.rap = on ? '' : r[0]; pintar(); } }, [el('span', { text: r[1] }), el('b', { text: String(n) })]));
+        });
+        if (filtro.rap) c.appendChild(el('button', { type: 'button', class: 'pv-rap-x', text: '✕ Ver todas', onclick: function () { filtro.rap = ''; pintar(); } }));
+    }
     function pasa(e) {
-        return coincideTexto(e) && (!filtro.emp || codigos(e).indexOf(filtro.emp) >= 0) && (!filtro.est || estadoVisual(e) === filtro.est) && (!filtro.fec || e.fecha === filtro.fec);
+        return rapido(e) && (!conPestanas || !filtro.tipo || e.tipo === filtro.tipo) && (conPestanas || (verDesp ? e.tipo === 'DESPACHO' : e.tipo !== 'DESPACHO')) && coincideTexto(e) && (!filtro.emp || codigos(e).indexOf(filtro.emp) >= 0) && (!filtro.est || estadoVisual(e) === filtro.est) && (!filtro.fec || e.fecha === filtro.fec);
     }
     // D-244: «Pausada» no es un estado de la base: es la entrega en atención cuyas empresas iniciadas están todas detenidas
     function estadoVisual(e) { return e.pausada && e.estado === 'EN_ATENCION' ? 'PAUSADA' : e.estado; }
@@ -86,10 +115,10 @@
         return CAF.pedir(d.urlDatos + '?desde=' + r.desde + '&hasta=' + r.hasta).then(function (res) {
             if (mi !== secuencia) return;
             if (!res.success) { if (!silencioso) CAF.aviso(res.message || 'No se pudo cargar el calendario.', 'warn'); return; }
-            hoy = res.hoy; datos = res.data || []; exclusa = res.exclusa; cupos = res.cupos || []; ingresoVeh = res.ingresoVeh || []; plazasVeh = res.plazasVeh || []; cargado = r;
+            hoy = res.hoy; if (res.permiteSinIngreso) permite = res.permiteSinIngreso; datos = res.data || []; exclusa = res.exclusa; cupos = res.cupos || []; ingresoVeh = res.ingresoVeh || []; plazasVeh = res.plazasVeh || []; cargado = r;
             if (!anclado) {
                 // Primera carga: el «hoy» es el del servidor. Si cambia el rango visible, se vuelve a pedir.
-                anclado = true; ancla = vista === 'MES' ? aFecha(hoy) : lunes(aFecha(hoy));
+                anclado = true; ancla = vista === 'SEMANA' ? lunes(aFecha(hoy)) : aFecha(hoy);
                 var rr = rangoVisible();
                 if (rr.desde !== r.desde || rr.hasta !== r.hasta) return cargar(true);
             }
@@ -187,6 +216,14 @@
             var s = el('select', { 'aria-label': rot }, [el('option', { value: '', text: rot + ': todas' })].concat(ops.map(function (o) { return el('option', { value: o[0], text: o[1] }); })));
             s.value = filtro[k]; s.addEventListener('change', function () { filtro[k] = s.value; guardarFiltro(); pintar(); }); return s;
         }
+        if (conPestanas) {
+            var tabs = el('div', { class: 'pv-tabs', role: 'tablist' });
+            [['', 'Todas'], ['PROVEEDOR', 'Proveedores'], ['DESPACHO', 'Despachos']].forEach(function (t) {
+                tabs.appendChild(el('button', { type: 'button', role: 'tab', class: 'pv-tab' + (filtro.tipo === t[0] ? ' on' : ''), 'aria-selected': filtro.tipo === t[0] ? 'true' : 'false', text: t[1],
+                    onclick: function () { filtro.tipo = t[0]; guardarFiltro(); pintarFiltros(); pintar(); } }));
+            });
+            c.appendChild(tabs);
+        }
         var b = el('input', { type: 'search', class: 'pv-buscar', id: 'pv-buscar', maxlength: '60', placeholder: 'OC, empresa, placa…', autocomplete: 'off', 'aria-label': 'Buscar por OC, empresa, conductor o placa', title: 'Buscar por OC, empresa, conductor o placa' });
         b.value = filtro.q;
         b.addEventListener('input', function () { filtro.q = b.value; guardarFiltro(); pintar(); });
@@ -200,7 +237,7 @@
             pintar();
         });
         c.appendChild(el('label', { class: 'pv-fec' }, [el('span', { class: 'small muted', text: 'Fecha' }), f]));
-        c.appendChild(el('button', { type: 'button', class: 'btn btn-sm', id: 'pv-limpiar', text: 'Quitar filtros', onclick: function () { filtro = { q: '', emp: '', est: '', fec: '' }; guardarFiltro(); pintarFiltros(); pintar(); } }));
+        c.appendChild(el('button', { type: 'button', class: 'btn btn-sm', id: 'pv-limpiar', text: 'Quitar filtros', onclick: function () { filtro = { rap: '', tipo: filtro.tipo, q: '', emp: '', est: '', fec: '' }; guardarFiltro(); pintarFiltros(); pintar(); } }));
         c.appendChild(el('span', { class: 'small muted', id: 'pv-cuenta', 'aria-live': 'polite' }));
     }
 
@@ -219,7 +256,7 @@
                 grupo('Empresas (la que recibe la entrega)', Object.keys(EMPRESAS).map(function (k) { return fila(el('span', { class: 'pv-em ' + EMPRESAS[k][2], text: EMPRESAS[k][1] }), EMPRESAS[k][0]); })),
                 grupo('Marcas', [
                     fila(el('span', { class: 'pv-leyres', text: 'Borde grueso' }), 'EXCLUSA RESERVADA: la entrega tiene la exclusa, desde que Almacén confirma disponibilidad hasta que Vigilancia registra su salida.'),
-                    fila(el('span', { class: 'pv-leyres', text: 'POR SALIR' }), 'Recepción culminada: el camión sigue dentro y la exclusa sigue ocupada hasta su salida.'),
+                    fila(el('span', { class: 'pv-leyres', text: 'POR SALIR' }), 'Atención culminada: el camión sigue dentro y la exclusa sigue ocupada hasta su salida.'),
                     fila(el('span', { class: 'pv-marca pv-m-ok', text: 'Almacén listo' }), 'Almacén confirmó disponibilidad.'),
                     fila(el('span', { class: 'pv-marca pv-m-dev', text: 'Con desviación' }), 'Se verificó con datos distintos a la solicitud; el coordinador decidió en el acto.')
                 ])
@@ -229,9 +266,9 @@
     }
 
     function pintar() {
-        pintarVistas(); pintarExclusa(); pintarCupos();
+        pintarVistas(); pintarExclusa(); pintarCupos(); pintarRapido();
         var n = datos.filter(pasa).length, cu = document.getElementById('pv-cuenta');
-        if (cu) cu.textContent = n + (n === 1 ? ' entrega' : ' entregas') + (filtro.q || filtro.emp || filtro.est || filtro.fec ? ' con los filtros' : ' en el rango');
+        if (cu) cu.textContent = n + (n === 1 ? ' entrega' : ' entregas') + (filtro.rap || filtro.q || filtro.emp || filtro.est || filtro.fec ? ' con los filtros' : ' en el rango');
         cal.textContent = '';
         if (vista === 'SEMANA') pintarSemana(); else if (vista === 'DIA') pintarDia(); else pintarMes();
     }
@@ -292,8 +329,10 @@
         var marcas = el('div', { class: 'pv-marcas' });
         if (e.disponible && !e.modoIngreso && (e.estado === 'EN_ESPERA' || e.estado === 'INGRESO')) marcas.appendChild(el('span', { class: 'pv-marca pv-m-ok', text: 'Almacén listo' + (e.disponibleDesde ? ' ' + e.disponibleDesde : '') }));
         if (e.conDesviacion) marcas.appendChild(el('span', { class: 'pv-marca pv-m-dev', text: 'Con desviación' }));
-        var c = el('article', { class: 'pv-card ' + em[2] + ' e-' + estadoVisual(e).toLowerCase() + (reserva ? ' pv-reserva' : '') }, [
+        var desp = e.tipo === 'DESPACHO';
+        var c = el('article', { class: 'pv-card ' + em[2] + (desp ? ' pv-despacho' : '') + ' e-' + estadoVisual(e).toLowerCase() + (reserva ? ' pv-reserva' : '') }, [
             reserva ? el('div', { class: 'pv-cinta' }, [porSalir ? 'POR SALIR · EXCLUSA OCUPADA' : 'EXCLUSA RESERVADA']) : null,
+            el('div', { class: 'pv-tipo-fila' }, [el('span', { class: desp ? 'pv-tipo pv-tipo-desp' : 'pv-tipo pv-tipo-prov', title: desp ? 'Salida de productos' : 'Ingreso de mercadería de un proveedor', text: desp ? '↗ DESPACHO' : '↙ PROVEEDOR' })]),
             el('div', { class: 'pv-card-h' }, chipsEmp(e).concat([el('b', { text: e.empresa, title: e.ruc ? 'RUC del proveedor: ' + e.ruc : '' }), el('span', { class: 'pv-hora', text: e.hora })])),
             el('div', { class: 'pv-estado' }, [el('span', { class: 'pv-st ' + est[1], text: est[0] })].concat(e.modoIngreso ? [el('span', { class: 'pv-modo ' + (e.modoIngreso === 'CON' ? 'pv-modo-con' : 'pv-modo-sin'), title: e.modoIngreso === 'CON' ? 'El vehículo ingresa por la esclusa' : 'El vehículo no ingresa; las personas entran a pie', text: e.modoIngreso === 'CON' ? 'Con ingreso vehicular' : 'Sin ingreso vehicular' })] : [])),
             marcas
@@ -303,7 +342,12 @@
         // D-225: con varios transportistas o con ayudantes de descarga se muestra el avance por persona
         var porPersona = e.transportistas > 1 || e.ayudantes > 0;
         // D-241: solo lo útil para atender; la OC sin el prefijo, el conductor con su documento, sin repetir la empresa que recibe (ya va en la etiqueta) ni el RUC (queda en el título del proveedor)
-        linea('OC:', (e.numerosOc || []).map(function (x) { return String(x).replace(/^\s*OC[\s-]*/i, ''); }).join(', '));
+        if (desp) {
+            linea(e.sinOf ? 'Sin OF:' : 'OF:', e.sinOf ? e.descripcionDespacho : (e.numerosOf || []).join(', '));
+            linea('OV:', (e.numerosOv || []).join(', '));
+            linea('Orden:', (e.numerosOrden || []).join(', '));
+        }
+        else linea('OC:', (e.numerosOc || []).map(function (x) { return String(x).replace(/^\s*OC[\s-]*/i, ''); }).join(', '));
         linea('Solicitante:', e.solicitante);
         linea('Transporte:', e.empresaTransportista);
         linea('Conductor:', e.transportista + (e.documento ? ' · ' + e.documento : '') + (e.apoyo && !porPersona ? ' (+' + e.apoyo + ' apoyo)' : ''));
@@ -445,12 +489,13 @@
             if (e.puedeCeder) { hay = true; caja.appendChild(CAF.btn({ icono: 'ceder', texto: 'Ceder reserva', titulo: 'Libera su cupo para que otro almacenero de la empresa tome esta entrega', clase: 'btn-sm', modo: 'texto', onclick: function () { accionReserva(e, 'CEDER'); } })); }
         } else if (e.estado === 'EN_ESPERA' || e.estado === 'INGRESO' || e.estado === 'EN_ATENCION') {
             // D-243: lo que no se puede usar ahora se ve bloqueado (con su razón), no habilitado
-            if (e.puedeAtender) boton('Iniciar atención', function () { accionAtencion(e, 'INICIAR'); }, true, false, '', 'pv-b-ini');
-            else if (e.motivoIniciar) { boton('Iniciar atención', null, true, true, e.motivoIniciar, 'pv-b-ini'); textos.push(e.motivoIniciar); }
+            var dsp = e.tipo === 'DESPACHO';   // D-276: en un despacho Almacén «entrega» el producto
+            if (e.puedeAtender) boton(dsp ? 'Iniciar entrega' : 'Iniciar atención', function () { accionAtencion(e, 'INICIAR'); }, true, false, '', 'pv-b-ini');
+            else if (e.motivoIniciar) { boton(dsp ? 'Iniciar entrega' : 'Iniciar atención', null, true, true, e.motivoIniciar, 'pv-b-ini'); textos.push(e.motivoIniciar); }
             if (e.puedeDetener) boton('Detener atención', function () { accionAtencion(e, 'DETENER'); }, false, false, '', 'btn-warn');
             if (e.puedeReanudar) boton('Reanudar atención', function () { accionAtencion(e, 'REANUDAR'); }, false, false, '', 'btn-warn');
             else if (e.motivoReanudar) { boton('Reanudar atención', null, false, true, e.motivoReanudar, 'btn-warn'); textos.push(e.motivoReanudar); }
-            if (e.puedeTerminar) boton('Terminar atención', function () { accionAtencion(e, 'TERMINAR'); }, false, false, '', 'btn-danger');
+            if (e.puedeTerminar) boton(dsp ? 'Terminar entrega' : 'Terminar atención', function () { accionAtencion(e, 'TERMINAR'); }, false, false, '', 'btn-danger');
             // D-263: entrega de más de 1 vehículo con varias plazas: Almacén libera una (la salida real la sigue registrando Vigilancia)
             var pz = plazaDe(e);
             if (pz && pz.puede) boton('Liberar plaza vehicular', function () { modalLiberarPlaza(e, pz); }, false, false, '');
@@ -530,10 +575,11 @@
         var elegido = null, err = el('span', { class: 'field-e' }), cajas = [], btnPrim = null;
         function opcion(valor, titulo, ayuda, glifo, extra) {
             var inp = el('input', { type: 'radio', name: 'pv-modo', value: valor });
-            var deshab = valor === 'Y' && bloqueada;
+            var sinNo = valor === 'N' && !(e.tipo === 'DESPACHO' ? permite.despacho : permite.proveedor);   // D-279: la administración no lo permite para este tipo
+            var deshab = (valor === 'Y' && bloqueada) || sinNo;
             if (deshab) inp.disabled = true;
             var lab = el('label', { class: 'pv-opcion' + (deshab ? ' pv-opcion-off' : '') + (valor === 'Y' && advertir && !deshab ? ' pv-opcion-warn' : ''), 'aria-disabled': deshab ? 'true' : 'false' },
-                [inp, el('span', { class: 'pv-opcion-i', 'aria-hidden': 'true', text: glifo }), el('b', { text: titulo }), el('span', { class: 'pv-opcion-a', text: ayuda })].concat(extra || []));
+                [inp, el('span', { class: 'pv-opcion-i', 'aria-hidden': 'true', text: glifo }), el('b', { text: titulo }), el('span', { class: 'pv-opcion-a', text: ayuda })].concat(sinNo ? [el('span', { class: 'pv-opcion-n', text: (e.tipo === 'DESPACHO' ? 'Un despacho exige ingreso vehicular.' : 'No disponible por ahora.') + ' La administración puede habilitarlo.' })] : [], extra || []));
             inp.addEventListener('change', function () { elegido = valor; err.textContent = ''; cajas.forEach(function (c) { c.classList.toggle('sel', c === lab); }); if (cajaPlazas) cajaPlazas.hidden = (valor !== 'Y'); rotularPrincipal(); });
             cajas.push(lab); return lab;
         }
@@ -548,12 +594,15 @@
             else if (rechazo) extraY.push(el('span', { class: 'pv-opcion-n pv-rechazo', text: 'Solicitud rechazada' + (rechazo.motivoRechazo ? ': ' + rechazo.motivoRechazo : '.') }));
         }
         var cuerpo = el('div', { class: 'stack' }, [
-            el('p', { class: 'pv-modal-p', text: 'Elija cómo se atenderá a este proveedor. Los conductores ya fueron verificados por Vigilancia.' }),
+            el('p', { class: 'pv-modal-p', text: 'Elija cómo se atenderá ' + (e.tipo === 'DESPACHO' ? 'este despacho' : 'a este proveedor') + '. Los conductores ya fueron verificados por Vigilancia.' }),
             el('div', { class: 'pv-opciones', role: 'radiogroup', 'aria-label': 'Ingreso vehicular' }, [
                 opcion('Y', 'Con ingreso vehicular', 'El vehículo entra por la esclusa, que queda reservada para esta entrega hasta su salida.', '🚚', extraY),
                 opcion('N', 'Sin ingreso vehicular', 'No se usa la esclusa; las personas ingresan a pie.', '🚶')])
         ]);
         if (cajaPlazas) cuerpo.appendChild(cajaPlazas);
+        if (!(e.tipo === 'DESPACHO' ? permite.despacho : permite.proveedor) && !bloqueada) {   // D-279: única opción posible: queda marcada
+            var ya = cuerpo.querySelector('input[value="Y"]'); if (ya) { ya.checked = true; ya.dispatchEvent(new Event('change')); }
+        }
         if (advertir && !espera) cuerpo.appendChild(el('p', { class: 'pv-aviso-warn', text: 'Hay entregas con vehículos por ingresar. Para confirmar con ingreso vehicular debe solicitarlo y esperar la conformidad de su almacenero.' }));
         cuerpo.appendChild(el('p', { class: 'pv-aviso-irrev', text: advertir && elegido !== 'N' ? 'Al confirmar no se puede deshacer. Esperará la conformidad del otro almacenero.' : 'Esta decisión no se puede deshacer.' }));
         cuerpo.appendChild(err);

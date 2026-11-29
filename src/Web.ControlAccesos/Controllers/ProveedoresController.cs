@@ -17,38 +17,44 @@ using Web.ControlAccesos.Seguridad;
 
 namespace Web.ControlAccesos.Controllers;
 
-[Authorize, ExigirPermiso(PermVer)]
+[Authorize, ExigirPermiso(PermVer, PermVerDesp)]
 public sealed class ProveedoresController : Controller
 {
     private const string SedeCodigo = "VES";
     private const string PermVer = "PER_CAF_PROVEEDOR_DASHBOARD";
     private const string PermAlmacen = "PER_CAF_PROVEEDOR_ALMACEN";
+    // D-277: cada flujo tiene sus propios permisos; el SP valida el del flujo de cada solicitud, aquí basta uno de los dos para entrar
+    private const string PermVerDesp = "PER_CAF_DESPACHO_DASHBOARD";
+    private const string PermAlmacenDesp = "PER_CAF_DESPACHO_ALMACEN";
     private const string PermHistAlmacen = "PER_CAF_PROVEEDOR_HIST_ALMACEN";   // D-264
 
     private readonly ISrv_Proveedor _prov;
     private readonly ISrv_Catalogo_Sede _sedes;
     private readonly ISrv_Porteria _por;
     private readonly ISrv_Solicitud _sol;
+    private readonly ISrv_Parametro _param;   // D-279: ¿se permite «sin ingreso vehicular» por tipo?
 
-    public ProveedoresController(ISrv_Proveedor prov, ISrv_Catalogo_Sede sedes, ISrv_Porteria por, ISrv_Solicitud sol) { _prov = prov; _sedes = sedes; _por = por; _sol = sol; }
+    public ProveedoresController(ISrv_Proveedor prov, ISrv_Catalogo_Sede sedes, ISrv_Porteria por, ISrv_Solicitud sol, ISrv_Parametro param) { _prov = prov; _sedes = sedes; _por = por; _sol = sol; _param = param; }
 
     [HttpGet]
     public IActionResult Index()
     {
-        ViewData["PuedeAlmacen"] = User.TienePermiso(PermAlmacen);
+        ViewData["PuedeAlmacen"] = User.TienePermiso(PermAlmacen) || User.TienePermiso(PermAlmacenDesp);
+        ViewData["VerProv"] = User.TienePermiso(PermVer);        // D-277: pestañas por licencia
+        ViewData["VerDesp"] = User.TienePermiso(PermVerDesp);
         // Accesos directos a las pantallas originales (cada una vuelve a validar el permiso al abrirse).
-        ViewData["PuedeSolicitar"] = User.TienePermiso("PER_CAF_PROVEEDOR_SOLICITAR");
+        ViewData["PuedeSolicitar"] = User.TienePermiso("PER_CAF_PROVEEDOR_SOLICITAR") || User.TienePermiso("PER_CAF_DESPACHO_SOLICITAR");
         ViewData["PuedeCoordinar"] = User.TienePermiso("PER_CAF_SOLICITUD_APROBAR");
-        ViewData["PuedeVigilar"] = User.TienePermiso("PER_CAF_PROVEEDOR_VIGILANCIA");
+        ViewData["PuedeVigilar"] = User.TienePermiso("PER_CAF_PROVEEDOR_VIGILANCIA") || User.TienePermiso("PER_CAF_DESPACHO_VIGILANCIA");
         return View();
     }
 
     // D-246: Almacén consulta (solo lectura) la solicitud de proveedor de una entrega y sus documentos adjuntos.
     // La BD decide qué solicitudes puede ver (ERP_CAF_FN_SOLICITUD_VISIBLE); aquí además se exige ser Almacén.
-    [HttpGet, ExigirPermiso(PermAlmacen)]
+    [HttpGet, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public IActionResult Solicitud(long id) { ViewData["Id"] = id; return View(); }
 
-    [HttpGet, ExigirPermiso(PermAlmacen)]
+    [HttpGet, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> SolicitudDatos(long id, CancellationToken ct)
     {
         var (error, data) = await SolicitudesController.ArmarDatosAsync(_sol, User.UsuarioId(), id, ct);
@@ -74,9 +80,13 @@ public sealed class ProveedoresController : Controller
         var ingresoVeh = iv.Success ? iv.Data! : new List<Dto_Proveedor_IngresoVeh_Solicitud>();
         var pz = await _prov.PlazasListarAsync(uid, sede.Value, ct);                           // D-263: entregas con varias plazas (botón «Liberar plaza vehicular»)
         var plazasVeh = pz.Success ? pz.Data! : new List<Dto_Proveedor_Plaza>();
+        // D-279: lo que el SP rechazaría se bloquea en pantalla (mismos parámetros y mismos valores por defecto que ERP_CAF_PROVEEDOR_CONFIRMAR_DISPONIBILIDAD)
+        var pvSin = (await _param.ValorAsync("PROVEEDOR_PERMITE_SIN_INGRESO_VEHICULAR", ct)) ?? "Y";
+        var dpSin = (await _param.ValorAsync("DESPACHO_PERMITE_SIN_INGRESO_VEHICULAR", ct)) ?? "N";
         return Json(new
         {
             success = true,
+            permiteSinIngreso = new { proveedor = pvSin == "Y", despacho = dpSin == "Y" },
             hoy = DateTime.Today.ToString("yyyy-MM-dd"),
             ahora = DateTime.Now.ToString("HH:mm:ss"),
             exclusa = new
@@ -100,6 +110,7 @@ public sealed class ProveedoresController : Controller
                 id = e.ID_Solicitud, codigo = e.Codigo, fecha = e.Fecha_Hora_Prevista.ToString("yyyy-MM-dd"), hora = e.Fecha_Hora_Prevista.ToString("HH:mm"),
                 empresa = e.Empresa_Proveedor, solicitante = e.Solicitante_Nombre, ruc = e.Proveedor_RUC, destino = e.Empresa_Destino, destinoCodigo = e.Empresa_Destino_Codigo, transportista = e.Transportista, documento = e.Conductor_Documento, telefono = e.Telefono,
                 numerosOc = (e.Numeros_OC ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries), empresaTransportista = e.Empresa_Transportista, horaHasta = e.Hora_Hasta,   // D-237
+                tipo = e.Tipo_Codigo, numerosOf = (e.Numeros_OF ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries), numerosOv = (e.Numeros_OV ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries), numerosOrden = (e.Numeros_Orden ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries), transporte = e.Despacho_Transporte, sinOf = e.Despacho_Sin_OF == "Y", descripcionDespacho = e.Despacho_Descripcion,   // D-276/D-279
                 atencion = (e.Atencion_Resumen ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Split(':')).Where(t => t.Length == 2).Select(t => new { codigo = t[0], estado = t[1] }),   // D-238
                 placa = e.Placa, marca = e.Vehiculo_Marca, observaciones = e.Observaciones, apoyo = e.Cantidad_Apoyo, transportistas = e.Transportistas_Total, verificados = e.Transportistas_Verificados, dentro = e.Transportistas_Dentro, salieron = e.Transportistas_Salieron, ayudantes = e.Ayudantes_Total, estado = e.Estado_Operativo, conDesviacion = e.Con_Desviacion,
                 disponible = e.Disponibilidad_Confirmada, modoIngreso = e.Modo_Ingreso, disponibleDesde = Hora(e.Fecha_Disponibilidad),
@@ -113,7 +124,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>Personal de Almacén que puede ser responsable programado (para el desplegable).</summary>
-    [HttpGet, ExigirPermiso(PermAlmacen)]
+    [HttpGet, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> Responsables(CancellationToken ct)
     {
         var sede = await SedeIdAsync(ct);
@@ -123,7 +134,7 @@ public sealed class ProveedoresController : Controller
         return Json(new { success = true, data = r.Data!.Select(p => new { id = p.ID_Personal, nombre = p.Nombre, cargo = p.Cargo }) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> Programar([FromBody] ProveedorProgramarVM m, CancellationToken ct)
     {
         var r = await _prov.ProgramarAsync(m.SolicitudId, m.PersonalId, User.UsuarioId(), ct);
@@ -131,7 +142,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-239: Almacén confirma la disponibilidad (solo tras la verificación de Vigilancia) y elige CON o SIN ingreso vehicular. No se puede deshacer.</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> ConfirmarDisponibilidad([FromBody] ProveedorDisponibilidadVM m, CancellationToken ct)
     {
         var r = await _prov.ConfirmarDisponibilidadAsync(m.SolicitudId, m.ConVehiculo, User.UsuarioId(), m.Plazas, ct);
@@ -139,7 +150,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-260: al abrir «Confirmar disponibilidad»: estado de la esclusa (caso A advertencia / caso B completa) y de la solicitud de ingreso vehicular propia.</summary>
-    [HttpGet, ExigirPermiso(PermAlmacen)]
+    [HttpGet, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> IngresoVehEstado(long id, CancellationToken ct)
     {
         var r = await _prov.IngresoVehEstadoAsync(User.UsuarioId(), id, ct);
@@ -158,7 +169,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-263: Almacén libera UNA plaza de la esclusa (entregas de más de 1 vehículo); Vigilancia sigue registrando la salida real.</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> LiberarPlaza([FromBody] ProveedorAtenderVM m, CancellationToken ct)
     {
         var r = await _prov.PlazaLiberarAsync(m.SolicitudId, User.UsuarioId(), ct);
@@ -184,7 +195,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-263: conductores de la entrega con su placa y estado (lista informativa del modal «Terminar atención»).</summary>
-    [HttpGet, ExigirPermiso(PermAlmacen)]
+    [HttpGet, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> VehiculosListar(long id, CancellationToken ct)
     {
         var r = await _prov.VehiculosListarAsync(User.UsuarioId(), id, ct);
@@ -193,7 +204,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-260: pide la conformidad del almacenero con la entrega en curso para confirmar CON ingreso vehicular.</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> SolicitarIngresoVeh([FromBody] ProveedorAtenderVM m, CancellationToken ct)
     {
         var r = await _prov.IngresoVehSolicitarAsync(m.SolicitudId, User.UsuarioId(), ct);
@@ -201,7 +212,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-260: el solicitante retira su solicitud pendiente (puede elegir «Sin ingreso vehicular»).</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> RetirarIngresoVeh([FromBody] ProveedorAtenderVM m, CancellationToken ct)
     {
         var r = await _prov.IngresoVehRetirarAsync(m.SolicitudId, User.UsuarioId(), ct);
@@ -209,7 +220,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-260: confirmar o rechazar una solicitud de ingreso vehicular (almacenero en curso o Coordinador de Almacén).</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> ResponderIngresoVeh([FromBody] ProveedorIngresoVehRespuestaVM m, CancellationToken ct)
     {
         var r = await _prov.IngresoVehResponderAsync(m.SolicitudIngresoId, m.Accion ?? string.Empty, m.Motivo, User.UsuarioId(), ct);
@@ -217,7 +228,7 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-244: quien confirmó la disponibilidad cede la reserva (solo antes de iniciar la atención) para que otro almacenero de esas empresas la tome.</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> CederReserva([FromBody] ProveedorAtenderVM m, CancellationToken ct)
     {
         var r = await _prov.CederReservaAsync(m.SolicitudId, User.UsuarioId(), ct);
@@ -225,21 +236,21 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-244: otro almacenero toma la reserva cedida; desde ahí es él quien inicia la atención (si tiene cupo).</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> TomarReserva([FromBody] ProveedorAtenderVM m, CancellationToken ct)
     {
         var r = await _prov.TomarReservaAsync(m.SolicitudId, User.UsuarioId(), ct);
         return Json(new { success = r.Success, message = r.Message, errors = Errores(r) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> Atender([FromBody] ProveedorAtenderVM m, CancellationToken ct)
     {
         var r = await _prov.AtenderAsync(m.SolicitudId, User.UsuarioId(), ct);
         return Json(new { success = r.Success, message = r.Message, errors = Errores(r) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> Terminar([FromBody] ProveedorTerminarVM m, CancellationToken ct)
     {
         var r = await _prov.TerminarAsync(m.SolicitudId, m.Observacion, User.UsuarioId(), ct);
@@ -269,14 +280,14 @@ public sealed class ProveedoresController : Controller
         });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> AtenderEmpresa([FromBody] ProveedorEmpresaVM m, CancellationToken ct)
     {
         var r = await _prov.AtenderEmpresaAsync(m.SolicitudId, m.EmpresaId, User.UsuarioId(), ct);
         return Json(new { success = r.Success, message = r.Message, errors = Errores(r) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> TerminarEmpresa([FromBody] ProveedorEmpresaTerminarVM m, CancellationToken ct)
     {
         var r = await _prov.TerminarEmpresaAsync(m.SolicitudId, m.EmpresaId, m.Observacion, User.UsuarioId(), ct);
@@ -284,35 +295,35 @@ public sealed class ProveedoresController : Controller
     }
 
     /// <summary>D-239: inicia la atención de una o varias empresas a la vez (las que tengan cupo; el resto se informa en el mensaje).</summary>
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> AtenderEmpresas([FromBody] ProveedorEmpresasVM m, CancellationToken ct)
     {
         var r = await _prov.AtenderEmpresasAsync(m.SolicitudId, m.EmpresasIds, User.UsuarioId(), ct);
         return Json(new { success = r.Success, message = r.Message, errors = Errores(r) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> DetenerEmpresas([FromBody] ProveedorEmpresasVM m, CancellationToken ct)
     {
         var r = await _prov.DetenerEmpresasAsync(m.SolicitudId, m.EmpresasIds, m.Motivo, User.UsuarioId(), ct);
         return Json(new { success = r.Success, message = r.Message, errors = Errores(r) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> ReanudarEmpresas([FromBody] ProveedorEmpresasVM m, CancellationToken ct)
     {
         var r = await _prov.ReanudarEmpresasAsync(m.SolicitudId, m.EmpresasIds, User.UsuarioId(), ct);
         return Json(new { success = r.Success, message = r.Message, errors = Errores(r) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> TerminarEmpresas([FromBody] ProveedorEmpresasVM m, CancellationToken ct)
     {
         var r = await _prov.TerminarEmpresasAsync(m.SolicitudId, m.EmpresasIds, m.Observacion, User.UsuarioId(), m.LiberarPlaza, ct);
         return Json(new { success = r.Success, message = r.Message, errors = Errores(r) });
     }
 
-    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen)]
+    [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermAlmacen, PermAlmacenDesp)]
     public async Task<IActionResult> CerrarSinAtencion([FromBody] ProveedorCerrarSinAtencionVM m, CancellationToken ct)
     {
         var r = await _prov.CerrarSinAtencionAsync(m.SolicitudId, m.EmpresaId, m.MotivoId, m.Detalle, User.UsuarioId(), ct);

@@ -15,12 +15,14 @@ using Web.ControlAccesos.Seguridad;
 
 namespace Web.ControlAccesos.Controllers;
 
-[Authorize, ExigirPermiso(SolicitudesController.Permiso, SolicitudesController.PermisoProveedor)]
+[Authorize, ExigirPermiso(SolicitudesController.Permiso, SolicitudesController.PermisoProveedor, SolicitudesController.PermisoDespacho)]
 public sealed class SolicitudesController : Controller
 {
     public const string Permiso = "PER_CAF_SOLICITUD_PROPIA";
     /// <summary>Quien puede solicitar proveedores también gestiona sus propias solicitudes (D-224).</summary>
     public const string PermisoProveedor = "PER_CAF_PROVEEDOR_SOLICITAR";
+    /// <summary>D-276: quien puede solicitar despachos (salida de productos) también gestiona sus propias solicitudes.</summary>
+    public const string PermisoDespacho = "PER_CAF_DESPACHO_SOLICITAR";
     private const string MotivoContratista = "SERVICIO_CONTRATISTA";
 
     private readonly ISrv_Solicitud _sol;
@@ -96,16 +98,21 @@ public sealed class SolicitudesController : Controller
             if (!z.Success) return Falla(z.Message);
             sedesJson.Add(new
             {
-                id = s.ID_Catalogo_Sede, codigo = s.Codigo, texto = s.Descripcion, cochera = s.Aplica_Cochera, proveedor = s.Aplica_Proveedor,
+                id = s.ID_Catalogo_Sede, codigo = s.Codigo, texto = s.Descripcion, cochera = s.Aplica_Cochera, proveedor = s.Aplica_Proveedor, despacho = s.Aplica_Despacho,
                 zonas = z.Data!.Where(x => x.Activo == "Y").OrderBy(x => x.Orden).Select(x => new { id = x.ID_Catalogo, texto = x.Descripcion, sctr = x.Exige_SCTR == "Y", epp = x.Exige_EPP == "Y" }),
             });
         }
         var placaObl = await _parametros.PlacaObligatoriaAsync(ct);
+        var servApp = await _parametros.ValorAsync("DESPACHO_SERVICIO_APP_NOMBRE", ct);   // D-279: nombre del servicio por aplicación
+        if (string.IsNullOrWhiteSpace(servApp)) servApp = "Cabify";
+        var cfgDesp = await _sol.DespachoConfigListarAsync(ct);   // D-276: transportes permitidos por empresa
         return Json(new
         {
             success = true,
             data = new
             {
+                servicioAppNombre = servApp,   // D-279
+                despachoConfig = (cfgDesp.Success ? cfgDesp.Data! : new()).Select(c => new { empresaId = c.ID_Catalogo_Empresa_Grupo, transportes = c.Transportes_Permitidos.Split(';', StringSplitOptions.RemoveEmptyEntries), predeterminado = c.Transporte_Predeterminado }),
                 placaObligatoria = placaObl,   // D-239: parámetro PLACA_OBLIGATORIA
                 tipos = tipos.Data!.Select(t => new { id = t.ID_Catalogo_Tipo_Acceso, codigo = t.Codigo, texto = t.Descripcion, usable = t.Usable, leyenda = t.Leyenda }),
                 sedes = sedesJson,
@@ -204,6 +211,7 @@ public sealed class SolicitudesController : Controller
     {
         if (m.SedeId <= 0) return Falla("Seleccione la sede.");
         if (m.TipoId <= 0) return Falla("Seleccione el tipo de ingreso.");
+        var errT = ErrorEmpresaTransporte(m); if (errT is not null) return Falla(errT);   // D-279
         // D-227: contratista por franja: la fecha de la solicitud la fija la rutina (primer día); aquí basta una referencia
         var dias = (m.Dias ?? new()).Select(x => (x ?? "").Trim()).Where(x => x.Length > 0).ToList();
         var fh = dias.Count > 0 ? Fecha(dias.Min(StringComparer.Ordinal)) : FechaHora(m);
@@ -220,6 +228,9 @@ public sealed class SolicitudesController : Controller
             ID_Catalogo_Empresa_Destino = m.EmpresaDestinoId is > 0 ? m.EmpresaDestinoId : null,
             Dias = dias, Hora_Desde = Vacio(m.HoraDesde), Hora_Hasta = Vacio(m.HoraHasta),
             Numeros_OC = OcTexto(m), Empresa_Transportista = Vacio(m.EmpresaTransportista),   // D-237
+            Es_Despacho = m.NumerosOf is not null, Numeros_OF = Lista(m.NumerosOf), Numeros_OV = Lista(m.NumerosOv), Numeros_Orden = Lista(m.NumerosOrden),   // D-276
+            Despacho_Sin_OF = m.DespachoSinOf, Despacho_Descripcion = Vacio(m.DespachoDescripcion), Empresa_Transportista_RUC = Vacio(m.EmpresaTransportistaRuc),   // D-279
+            Despacho_Transporte = Vacio(m.Transporte), IDs_Empresas = (m.EmpresasIds ?? new()).Where(x => x > 0).Distinct().ToList(),
             Transportistas = (m.Transportistas ?? new()).Select(t => new Dto_Transportista_Entrada
             {
                 ID_Persona_Externa = t.PersonaId, Ruc = Vacio(t.Ruc), Nombre = Vacio(t.Nombre), Direccion = Vacio(t.Direccion),
@@ -228,9 +239,12 @@ public sealed class SolicitudesController : Controller
         }, User.UsuarioId(), ct);
         if (!r.Success) return Json(new { success = false, message = r.Message, errors = Errores(r) });
         // D-234: rol de cada persona (la solicitud ya existe; quien no trae rol queda con el predeterminado del tipo)
-        var avisoRoles = await AplicarRolesAsync(r.Data!.ID_Solicitud, m.Subtipos, ct);
-        var avisoEmpresas = await AplicarEmpresasAsync(r.Data.ID_Solicitud, m, ct);   // D-236
-        return Json(new { success = true, message = r.Message, data = new { id = r.Data!.ID_Solicitud, codigo = r.Data.Codigo, avisoRoles, avisoEmpresas } });
+        // D-276: el despacho ya trae empresas y rol de conductor (todos son conductores) desde la rutina de creación
+        var esDesp = m.NumerosOf is not null;
+        var avisoRoles = esDesp ? null : await AplicarRolesAsync(r.Data!.ID_Solicitud, m.Subtipos, ct);
+        var avisoEmpresas = esDesp ? null : await AplicarEmpresasAsync(r.Data!.ID_Solicitud, m, ct);   // D-236
+        var avisoRuc = esDesp ? null : await AplicarRucTransporteAsync(r.Data!.ID_Solicitud, m, ct);   // D-279 (proveedor: el despacho lo guarda su propia rutina)
+        return Json(new { success = true, message = r.Message, data = new { id = r.Data!.ID_Solicitud, codigo = r.Data.Codigo, avisoRoles, avisoEmpresas, avisoRuc } });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -238,6 +252,7 @@ public sealed class SolicitudesController : Controller
     {
         var fh = FechaHora(m);
         if (fh is null) return Falla("Indique la fecha y la hora de la visita.");
+        var errT = ErrorEmpresaTransporte(m); if (errT is not null) return Falla(errT);   // D-279
         var r = await _sol.EditarDatosAsync(id, new Dto_Solicitud_Editar
         {
             Fecha_Hora_Prevista = fh.Value, Empresa_Visitante = Vacio(m.Empresa), ID_Personal_Responsable = m.ResponsableId > 0 ? m.ResponsableId : null,
@@ -256,6 +271,19 @@ public sealed class SolicitudesController : Controller
                 Numeros_OC = OcTexto(m), Empresa_Transportista = Vacio(m.EmpresaTransportista), Hora_Hasta = Vacio(m.HoraHasta), Contacto_Correos = Vacio(m.ContactoCorreos),
             }, User.UsuarioId(), ct);
             if (!pd.Success) return Json(new { success = false, message = pd.Message, errors = Errores(pd) });
+            var rr = await _sol.TransporteRucGuardarAsync(id, Vacio(m.EmpresaTransportistaRuc), User.UsuarioId(), ct);   // D-279
+            if (!rr.Success) return Json(new { success = false, message = rr.Message, errors = Errores(rr) });
+        }
+        // D-276: OF, OV, orden, transporte, franja y correo del despacho (la web manda la lista de OF aunque vaya vacía)
+        if (m.NumerosOf is not null)
+        {
+            var dd = await _sol.DespachoDatosGuardarAsync(id, new Dto_Despacho_Datos
+            {
+                Numeros_OF = Lista(m.NumerosOf), Numeros_OV = Lista(m.NumerosOv), Numeros_Orden = Lista(m.NumerosOrden), Transporte = Vacio(m.Transporte),
+                Empresa_Transportista = Vacio(m.EmpresaTransportista), Hora_Hasta = Vacio(m.HoraHasta), Contacto_Correos = Vacio(m.ContactoCorreos),
+                Sin_OF = m.DespachoSinOf, Descripcion = Vacio(m.DespachoDescripcion), Empresa_Transportista_RUC = Vacio(m.EmpresaTransportistaRuc),   // D-279
+            }, User.UsuarioId(), ct);
+            if (!dd.Success) return Json(new { success = false, message = dd.Message, errors = Errores(dd) });
         }
         var avisoEmpresas = await AplicarEmpresasAsync(id, m, ct);   // D-236
         return Json(new { success = true, message = r.Message, data = new { reenviadas = r.Data, avisoEmpresas } });
@@ -309,7 +337,9 @@ public sealed class SolicitudesController : Controller
                 puedeReutilizar = s.Puede_Reutilizar, esPropia = s.Es_Propia, diasAtraso = s.Dias_Atraso, franjaSinAprobar = s.Franja_Sin_Aprobar, correoEstado = s.Correo_Estado,   // D-251
                 empresaDestinoId = s.ID_Empresa_Destino, empresaDestino = s.Empresa_Destino,
                 numerosOc = (s.Numeros_OC ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),   // D-237
-                empresaTransportista = s.Empresa_Transportista, horaHasta = s.Hora_Hasta_Prevista,
+                empresaTransportista = s.Empresa_Transportista, empresaTransportistaRuc = s.Empresa_Transportista_RUC, horaHasta = s.Hora_Hasta_Prevista,
+                sinOf = s.Despacho_Sin_OF == "Y", descripcionDespacho = s.Despacho_Descripcion,   // D-279
+                numerosOf = SplitLista(s.Numeros_OF), numerosOv = SplitLista(s.Numeros_OV), numerosOrden = SplitLista(s.Numeros_Orden), transporte = s.Despacho_Transporte,   // D-276
                 empresasIds = (s.IDs_Empresa_Destino ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => long.Parse(x)).ToList(),   // D-236
                 dias = dia.Data!.Select(x => new { fecha = x.Fecha.ToString("yyyy-MM-dd"), desde = x.Hora_Desde, hasta = x.Hora_Hasta, origen = x.Origen }),
                 transportistas = tra.Data!.Select(t => new
@@ -344,6 +374,39 @@ public sealed class SolicitudesController : Controller
 
     /// <summary>D-234: fija el rol de cada persona tras crear la solicitud. Devuelve un aviso si alguno no se pudo fijar (la solicitud ya existe).</summary>
     /// <summary>D-237: las OC de la web como texto «OC-1;OC-2» (la rutina valida y normaliza). Nulo si no se envió la lista.</summary>
+    private static List<string> SplitLista(string? t) => (t ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    /// <summary>D-276: lista de la web como texto «A;B» (la rutina valida y normaliza). Nulo si no se envió.</summary>
+    private static string? Lista(List<string>? l)
+        => l is null ? null : string.Join(";", l.Select(x => (x ?? "").Trim()).Where(x => x.Length > 0));
+
+    /// <summary>D-279: la empresa de transporte y su RUC van juntos (ambos o ninguno). Mensaje de error o nulo. El despacho que no es contratado los ignora.</summary>
+    private static string? ErrorEmpresaTransporte(SolicitudGuardarVM m)
+    {
+        if (m.NumerosOf is not null && !string.Equals(m.Transporte, "CONTRATADO", StringComparison.Ordinal)) return null;
+        var nombre = Vacio(m.EmpresaTransportista); var ruc = Vacio(m.EmpresaTransportistaRuc);
+        if (nombre is null && ruc is null) return null;
+        if (nombre is null) return "Indique el nombre de la empresa de transporte del RUC escrito.";
+        if (ruc is null || ruc.Length != 11 || !ruc.All(char.IsAsciiDigit)) return "Indique el RUC de la empresa de transporte (11 dígitos).";
+        return null;
+    }
+
+    /// <summary>D-279 (proveedor): guarda el RUC de la empresa de transporte y la registra en el catálogo de sugerencias. Devuelve un aviso si no se pudo.</summary>
+    private async Task<string?> AplicarRucTransporteAsync(long solicitudId, SolicitudGuardarVM m, CancellationToken ct)
+    {
+        if (Vacio(m.EmpresaTransportista) is null) return null;
+        var s = await _sol.TransporteRucGuardarAsync(solicitudId, Vacio(m.EmpresaTransportistaRuc), User.UsuarioId(), ct);
+        return s.Success ? null : "No se pudo guardar el RUC de la empresa de transporte: " + s.Message;
+    }
+
+    /// <summary>D-279: sugerencias de empresas de transporte ya registradas (por nombre desde 2 letras o por RUC desde 3 dígitos).</summary>
+    [HttpGet]
+    public async Task<IActionResult> EmpresasTransporte(string? q, CancellationToken ct)
+    {
+        var r = await _sol.EmpresasTransporteBuscarAsync((q ?? string.Empty).Trim(), ct);
+        return Json(new { success = r.Success, data = (r.Success ? r.Data! : new()).Select(x => new { ruc = x.Ruc, nombre = x.Nombre }) });
+    }
+
     private static string? OcTexto(SolicitudGuardarVM m)
         => m.NumerosOc is null ? null : string.Join(";", m.NumerosOc.Select(x => (x ?? "").Trim()).Where(x => x.Length > 0));
 

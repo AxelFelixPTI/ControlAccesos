@@ -29,4 +29,6 @@ public sealed class Dto_Solicitud_Sede_Opcion
     public bool Aplica_Cochera { get; set; }
     /// <summary>Proveedor de abastecimiento: la sede lo recibe (hoy solo VES).</summary>
     public bool Aplica_Proveedor { get; set; }
+    /// <summary>D-276: la sede hace despachos (salida de productos; hoy solo VES).</summary>
+    public bool Aplica_Despacho { get; set; }
 }

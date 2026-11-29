@@ -95,7 +95,7 @@ BEGIN
       LEFT JOIN "CAF_GOVERNANCE"."Catalogo_Cargo" C ON C."ID_Catalogo_Cargo" = P."ID_Catalogo_Cargo"
      WHERE U."Eliminado" = 'N' AND U."Activo" = 'Y'
        AND EXISTS (SELECT 1 FROM "CAF_GOVERNANCE"."Usuario_Licencia" UL
-                     JOIN "CAF_GOVERNANCE"."Catalogo_Licencia" L ON L."ID_Catalogo_Licencia" = UL."ID_Catalogo_Licencia" AND L."Codigo" = 'LIC_CAF_ALMACEN' AND L."Eliminado" = 'N'
+                     JOIN "CAF_GOVERNANCE"."Catalogo_Licencia" L ON L."ID_Catalogo_Licencia" = UL."ID_Catalogo_Licencia" AND L."Codigo" IN ('LIC_CAF_ALMACEN','LIC_CAF_ALMACEN_DESPACHO') AND L."Eliminado" = 'N'
                     WHERE UL."ID_Usuario" = U."ID_Usuario" AND UL."Eliminado" = 'N')
      ORDER BY 2;
 END;

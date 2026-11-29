@@ -92,7 +92,7 @@ BEGIN
     END IF;
     -- V1.1 2026-11-16 (D-246): Almacén ve (solo lectura) las solicitudes de PROVEEDOR de su sede. Las banderas Puede_* siguen
     -- dependiendo del dueño/aprobador, así que no obtiene ningún botón de escritura.
-    IF "ERP_CAF_FN_USUARIO_TIENE_PERMISO"("HV_ID_Usuario", 'PER_CAF_PROVEEDOR_ALMACEN', lv_sede) = 'Y' THEN
+    IF "ERP_CAF_FN_PERMISO_ENTREGA"("HV_ID_Usuario", 'PER_CAF_PROVEEDOR_ALMACEN', "HV_ID_Solicitud", lv_sede) = 'Y' THEN
         SELECT COUNT(*) INTO lv_n FROM "Catalogo_Tipo_Acceso" T
          WHERE T."ID_Catalogo_Tipo_Acceso" = lv_tipo AND T."Codigo" IN ('PROVEEDOR','DESPACHO');
         IF lv_n > 0 THEN RETURN 'Y'; END IF;
@@ -498,7 +498,9 @@ RETURNS TABLE ("ID_Solicitud" BIGINT, "Codigo" VARCHAR, "ID_Catalogo_Sede" BIGIN
                "Contacto_Nombre" VARCHAR, "Contacto_Telefonos" VARCHAR, "Contacto_Correos" VARCHAR,
                "ID_Empresa_Destino" BIGINT, "Empresa_Destino" VARCHAR, "Empresa_Destino_Codigo" VARCHAR, "IDs_Empresa_Destino" VARCHAR,
                "Numeros_OC" VARCHAR, "Empresa_Transportista" VARCHAR, "Hora_Hasta_Prevista" VARCHAR,
-               "Dias_Atraso" INT, "Franja_Sin_Aprobar" INT, "Correo_Estado" VARCHAR)
+               "Dias_Atraso" INT, "Franja_Sin_Aprobar" INT, "Correo_Estado" VARCHAR,
+               "Numeros_OF" VARCHAR, "Numeros_OV" VARCHAR, "Numeros_Orden" VARCHAR, "Despacho_Transporte" VARCHAR,
+               "Despacho_Sin_OF" CHAR(1), "Despacho_Descripcion" VARCHAR, "Empresa_Transportista_RUC" VARCHAR)
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 DECLARE
@@ -566,7 +568,9 @@ BEGIN
            S."ID_Catalogo_Empresa_Grupo_Destino", CAST("ERP_CAF_FN_EMPRESAS_SOLICITUD"(S."ID_Solicitud", 'N') AS VARCHAR), "ERP_CAF_FN_EMPRESAS_SOLICITUD"(S."ID_Solicitud", 'C'),
            "ERP_CAF_FN_EMPRESAS_SOLICITUD"(S."ID_Solicitud", 'I'),
            S."Numeros_OC", S."Empresa_Transportista", CAST(TO_CHAR(S."Hora_Hasta_Prevista", 'HH24:MI') AS VARCHAR),   -- D-237
-           I."Dias_Atraso", I."Franja_Sin_Aprobar", "ERP_CAF_FN_SOLICITUD_CORREO_ESTADO"(S."ID_Solicitud")   -- D-251
+           I."Dias_Atraso", I."Franja_Sin_Aprobar", "ERP_CAF_FN_SOLICITUD_CORREO_ESTADO"(S."ID_Solicitud"),   -- D-251
+           S."Numeros_OF", S."Numeros_OV", S."Numeros_Orden", S."Despacho_Transporte",   -- D-276
+           S."Despacho_Sin_OF", S."Despacho_Descripcion", S."Empresa_Transportista_RUC"   -- D-279
       FROM "CAF_Solicitud" S
       JOIN "ERP_CAF_SOLICITUD_INDICADORES"("HV_ID_Solicitud") I ON I."ID_Solicitud" = S."ID_Solicitud"
       LEFT JOIN "CAF_GOVERNANCE"."Catalogo_Sede" SE ON SE."ID_Catalogo_Sede" = S."ID_Catalogo_Sede"

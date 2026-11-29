@@ -13,7 +13,7 @@
     var cuerpo = document.getElementById('w-cuerpo'), pasos = document.getElementById('w-pasos'), ayuda = document.getElementById('w-ayuda');
     var atras = document.getElementById('w-atras'), sigue = document.getElementById('w-sigue');
     CAF.rotular(atras, 'atras', 'Atrás');
-    var TITULOS = ['Datos de la visita', 'Personas', 'Revisión y envío'];
+    var TITULOS = ['Datos principales', 'Personas', 'Revisión y envío'];
     var AYUDAS = ['Elija el tipo de ingreso y la sede; indique cuándo, quién atiende y a qué zonas irán.', 'Agregue a cada persona que ingresará. Si ya la registró antes, se completa sola con su documento.', 'Revise y envíe. Coordinación decidirá persona por persona.'];
 
     // ── Proveedor (D-223/D-237): cada persona lleva un rol (Conductor o Ayudante de descarga). El conductor debe indicar la placa de su
@@ -22,9 +22,22 @@
                     ['placa', 'Placa del vehículo', 8, 'De 5 a 8 letras o números.'], ['marca', 'Marca del vehículo', 50, ''], ['licencia', 'Licencia del conductor', 20, '']];
     // Roles (subtipos) activos del tipo de ingreso elegido (D-234); vacío si el tipo no tiene.
     function subtiposDelTipo() { var v = formDatos ? formDatos.leer() : null; return v ? (op.subtipos || []).filter(function (x) { return x.tipoId === v.tipoId; }) : []; }
-    function esProv() { return !!formDatos && formDatos.leer().tipoCodigo === 'PROVEEDOR'; }
+    function esProv() { return !!formDatos && (formDatos.leer().tipoCodigo === 'PROVEEDOR' || formDatos.leer().tipoCodigo === 'DESPACHO'); }
+    function esDesp() { return !!formDatos && formDatos.leer().tipoCodigo === 'DESPACHO'; }   // D-276: salida de productos; todas las personas son conductores
     function limpiaPlaca(t) { return String(t || '').toUpperCase().replace(/[\s-]/g, ''); }
+    // D-276/D-279: conductor de un despacho: solo la placa de su vehículo (la empresa de transporte y su RUC, si las hay, van en el paso 1).
+    function bloqueConductorDespacho() {
+        var placa = el('input', { type: 'text', maxlength: '8', placeholder: 'Ej.: ABC123' }); placa.style.textTransform = 'uppercase';
+        return {
+            nodo: el('div', { class: 'stack' }, [SOL.fila([SOL.w('f-xs', SOL.campo('Placa *', placa))])]),
+            placaValida: function () { var x = limpiaPlaca(placa.value); return x.length >= 5 && x.length <= 8 && /^[A-Z0-9]+$/.test(x); },
+            leer: function () { return { datos: { placa: limpiaPlaca(placa.value), ruc: '', nombre: '', direccion: '', marca: '', licencia: '' } }; },
+            activar: function () { }
+        };
+    }
+
     function bloqueTransportista() {
+        if (esDesp()) return bloqueConductorDespacho();
         var ins = {}, activo = false;
         var panel = el('div', { class: 'stack' }), mas = SOL.fila([]);
         var placa = el('input', { type: 'text', maxlength: '8', placeholder: 'Ej.: ABC123' }); placa.style.textTransform = 'uppercase';
@@ -56,7 +69,7 @@
             pasos.appendChild(el('li', { class: n === paso ? 'on' : (n < paso ? 'done' : '') }, [el('button', { type: 'button', onclick: function () { if (n < paso) { paso = n; mostrar(); } } },
                 [el('span', { class: 'sn', text: n < paso ? '✓' : String(n) }), t])]));
         });
-        ayuda.textContent = paso === 2 && esProv() ? 'Agregue a cada persona de la entrega: el conductor (con la placa de su vehículo) y, si hay, el ayudante de descarga.' : AYUDAS[paso - 1];
+        ayuda.textContent = paso === 2 && esDesp() ? 'Agregue al conductor del despacho, con la placa de su vehículo.' : paso === 2 && esProv() ? 'Agregue a cada persona de la entrega: el conductor (con la placa de su vehículo) y, si hay, el ayudante de descarga.' : AYUDAS[paso - 1];
         atras.hidden = paso === 1;
         if (paso === 3) CAF.rotular(sigue, 'reenviar', 'Enviar solicitud'); else CAF.rotular(sigue, 'continuar', 'Continuar');
     }
@@ -64,11 +77,11 @@
     function paso2() {
         var lista = el('ul', { class: 'plist' }), titulo = el('h3');
         function pintarLista() {
-            titulo.textContent = (prov ? 'Personas de la entrega (' : 'Personas de la visita (') + personas.length + ')';
+            titulo.textContent = (esDesp() ? 'Conductores del despacho (' : prov ? 'Personas de la entrega (' : 'Personas de la visita (') + personas.length + ')';
             lista.textContent = '';
             if (!personas.length) { lista.appendChild(el('li', {}, [el('span', { class: 'vacio', text: 'Aún no agregó personas.' })])); return; }
             personas.forEach(function (p, i) {
-                var etiqueta = !prov ? '' : p.transp ? (personas.filter(function (x) { return x.transp; })[0] === p ? ' · Conductor principal' : ' · Conductor') + ' · placa ' + (p.datos.placa || '—') : ' · Ayudante de descarga';
+                var etiqueta = !prov ? '' : esDesp() ? ' · Conductor · placa ' + (p.datos.placa || '—') : p.transp ? (personas.filter(function (x) { return x.transp; })[0] === p ? ' · Conductor principal' : ' · Conductor') + ' · placa ' + (p.datos.placa || '—') : ' · Ayudante de descarga';
                 lista.appendChild(el('li', {}, [
                     el('div', { class: 'plist-m' }, [el('div', { class: 'pn', text: p.nombre }), el('div', { class: 'field-h', text: p.doc + etiqueta })]),
                     CAF.btn({ icono: 'persona-menos', texto: 'Quitar', clase: 'btn-sm btn-danger-o', onclick: function () { personas.splice(i, 1); pintarLista(); } })
@@ -83,32 +96,33 @@
             rolSel = el('select');
             subs.forEach(function (x) { rolSel.appendChild(el('option', { value: String(x.id), text: x.texto })); });
             rolSel.value = String((subs.filter(function (x) { return x.predeterminado; })[0] || subs[0]).id);
-            rolSel.addEventListener('change', function () { if (bt) bt.activar(rolActual() && rolActual().codigo === 'TRANSPORTISTA'); });
+            rolSel.addEventListener('change', function () { if (bt) bt.activar(esCond()); });
         }
         function rolActual() { return rolSel ? subs.filter(function (x) { return String(x.id) === rolSel.value; })[0] : null; }
+        function esCond() { return esDesp() || !!(rolActual() && rolActual().codigo === 'TRANSPORTISTA'); }   // D-276: en un despacho todos conducen
         formPer = SOL.formPersona(op, d.urlBuscar, d.urlPersona);
         var agregar = CAF.btn({ icono: 'persona-mas', texto: 'Agregar persona', modo: 'texto', clase: 'btn-sm' });
         agregar.addEventListener('click', function () {
             error.textContent = '';
             var rol0 = rolActual();
-            if (bt && rol0 && rol0.codigo === 'TRANSPORTISTA' && !bt.placaValida()) { error.textContent = SOL.placaObligatoria() ? 'Indique la placa del vehículo del conductor (de 5 a 8 letras o números).' : 'La placa debe tener de 5 a 8 letras o números.'; return; }
+            if (bt && esCond() && !bt.placaValida()) { error.textContent = SOL.placaObligatoria() ? 'Indique la placa del vehículo del conductor (de 5 a 8 letras o números).' : 'La placa debe tener de 5 a 8 letras o números.'; return; }
             formPer.guardar().then(function (r) {
                 if (!r.success) { error.textContent = SOL.errores(r); return; }
                 if (personas.some(function (p) { return p.id === r.data.id; })) { error.textContent = 'Esa persona ya está en la lista.'; return; }
-                var rol = rolActual(), transp = !!(bt && rol && rol.codigo === 'TRANSPORTISTA');
+                var rol = rolActual(), transp = !!(bt && esCond());
                 var t = bt && transp ? bt.leer() : { datos: {} };
                 personas.push({ id: r.data.id, nombre: r.data.nombreCompleto, doc: r.data.doc, transp: transp, datos: t.datos, subtipoId: rol ? rol.id : null, subtipoTexto: rol ? rol.texto : '' });
                 formPer = SOL.formPersona(op, d.urlBuscar, d.urlPersona);   // formulario limpio para la siguiente
                 caja.textContent = ''; caja.appendChild(formPer.nodo);
-                if (bt) { bt = bloqueTransportista(); cajaT.textContent = ''; cajaT.appendChild(bt.nodo); bt.activar(rolActual() && rolActual().codigo === 'TRANSPORTISTA'); }
+                if (bt) { bt = bloqueTransportista(); cajaT.textContent = ''; cajaT.appendChild(bt.nodo); bt.activar(esCond()); }
                 pintarLista();
             });
         });
         var caja = el('div'); caja.appendChild(formPer.nodo);
-        var cajaT = el('div'); if (bt) { cajaT.appendChild(bt.nodo); bt.activar(rolActual() && rolActual().codigo === 'TRANSPORTISTA'); }
+        var cajaT = el('div'); if (bt) { cajaT.appendChild(bt.nodo); bt.activar(esCond()); }
         pintarLista();
         if (!adj) adj = ADJ.selector(d.urlAdj);
-        var guia = prov ? el('div', { class: 'aviso a-info', text: 'Todas las personas necesitan documento y nombres (con eso las valida Coordinación y las recibe Vigilancia). Debe haber al menos un conductor, con la placa de su vehículo; el primero que agregue es el principal.' }) : null;
+        var guia = esDesp() ? el('div', { class: 'aviso a-info', text: 'En un despacho solo se registra al conductor (no hay ayudante). Necesita documento y nombres, y la placa de su vehículo; el primero que agregue es el principal.' }) : prov ? el('div', { class: 'aviso a-info', text: 'Todas las personas necesitan documento y nombres (con eso las valida Coordinación y las recibe Vigilancia). Debe haber al menos un conductor, con la placa de su vehículo; el primero que agregue es el principal.' }) : null;
         return el('div', { class: 'stack' }, [guia, titulo, lista, el('hr'), el('h4', { text: 'Agregar persona' }), caja, SOL.fila([rolSel ? SOL.w('f-m', SOL.campo('Rol de la persona', rolSel)) : null, cajaT]), error, el('div', { class: 'row-end' }, [agregar]), el('hr'), adj.nodo]);
     }
 
@@ -117,12 +131,18 @@
         var sede = op.sedes.filter(function (s) { return s.id === v.sedeId; })[0] || { texto: '', zonas: [] };
         var zonas = sede.zonas.filter(function (z) { return v.zonasIds.indexOf(z.id) >= 0; }).map(function (z) { return z.texto; }).join(', ');
         var motivo = (op.motivos.filter(function (m) { return m.id === v.motivoId; })[0] || {}).texto || '';
-        var c = v.tipoCodigo === 'CONTRATISTA', p = v.tipoCodigo === 'PROVEEDOR';
+        var c = v.tipoCodigo === 'CONTRATISTA', p = v.tipoCodigo === 'PROVEEDOR' || v.tipoCodigo === 'DESPACHO', desp = v.tipoCodigo === 'DESPACHO';
         var dl = el('dl', { class: 'dl' });
         var filas = [['Tipo de ingreso', v.tipoTexto], ['Sede', sede.texto], (c && v.dias && v.dias.length) ? ['Días de trabajo (' + v.dias.length + ')', v.dias.map(function (f) { return SOL.fechaLarga(f); }).join(', ') + ' · ' + SOL.textoHoras(v.horaDesde, v.horaHasta)] : [c ? 'Servicio' : p ? 'Entrega' : 'Visita', SOL.fechaLarga(v.fecha) + ' · ' + v.hora + (p && v.horaHasta ? ' – ' + v.horaHasta + ' (estimada)' : '')], [c ? 'Empresa contratista' : p ? 'Empresa proveedora' : 'Empresa', v.empresa]];
         if (p) {
-            filas.push(['N.º de OC', (v.numerosOc || []).join(', ')], ['Transporte', v.empresaTransportista || 'El mismo proveedor'], ['Empresa(s) receptora(s)', v.empresaDestino],
-                ['Contacto responsable de la entrega', v.contactoNombre + ' · ' + v.contactoTelefonos.split(';').join(', ')]);
+            if (desp) {
+                var NT = { SERVICIO_APP: 'Servicio de transporte por aplicación (' + (op.servicioAppNombre || 'Cabify') + ')', PROPIO_CLIENTE: 'Transporte propio de cliente', CONTRATADO: 'Transporte contratado' };
+                filas.push(['Cliente', v.empresa], v.sinOf ? ['Despacho sin OF', v.descripcionDespacho] : ['N.º de OF', (v.numerosOf || []).join(', ')]);
+                if ((v.numerosOv || []).length) filas.push(['N.º de OV', v.numerosOv.join(', ')]);
+                if ((v.numerosOrden || []).length) filas.push(['N.º de orden', v.numerosOrden.join(', ')]);
+                filas.push(['Transporte', (NT[v.transporte] || v.transporte) + (v.empresaTransportista ? ' · ' + v.empresaTransportista + ' (RUC ' + v.empresaTransportistaRuc + ')' : '')], ['Empresa(s) que despachan', v.empresaDestino]);
+            } else filas.push(['N.º de OC', (v.numerosOc || []).join(', ')], ['Transporte', v.empresaTransportista ? v.empresaTransportista + ' (RUC ' + v.empresaTransportistaRuc + ')' : 'El mismo proveedor'], ['Empresa(s) receptora(s)', v.empresaDestino]);
+            if (v.contactoNombre) filas.push([desp ? 'Contacto responsable del despacho' : 'Contacto responsable de la entrega', v.contactoNombre + ' · ' + v.contactoTelefonos.split(';').join(', ')]);
             if (v.contactoCorreos) filas.push(['Correo del responsable', v.contactoCorreos]);
         }
         else if (c) filas.push(['Actividad(es)', v.motivoDetalle], ['Área de trabajo', zonas + (v.areaDetalle ? ' — ' + v.areaDetalle : '')],
@@ -208,7 +228,9 @@
                 observaciones: s.observaciones, zonasIds: s.zonasIds, copias: s.copias,
                 tipoId: s.tipoId, sedeId: s.sedeId, cochera: s.cochera, placa: s.placa, areaDetalle: s.areaDetalle,
                 contactoNombre: s.contactoNombre, contactoTelefonos: s.contactoTelefonos, contactoCorreos: s.contactoCorreos, empresaDestinoId: s.empresaDestinoId, empresasIds: s.empresasIds,
-                numerosOc: s.numerosOc, empresaTransportista: s.empresaTransportista, horaHasta: s.horaHasta
+                numerosOc: s.numerosOc, empresaTransportista: s.empresaTransportista, horaHasta: s.horaHasta,
+                numerosOf: s.numerosOf, numerosOv: s.numerosOv, numerosOrden: s.numerosOrden, transporte: s.transporte,   // D-276
+                sinOf: s.sinOf, descripcionDespacho: s.descripcionDespacho, empresaTransportistaRuc: s.empresaTransportistaRuc   // D-279
             }, 'crear');
             var tr = {}; (s.transportistas || []).forEach(function (t) { tr[t.personaId] = t; });
             personas = (s.personas || []).filter(function (p) { return p.aprobacion !== 'RETIRADA'; }).map(function (p) {

@@ -84,6 +84,21 @@ public sealed class Dto_Solicitud_Crear
     public string? Numeros_OC { get; set; }
     /// <summary>D-237 (proveedor): empresa transportista; vacía = el mismo proveedor hace el transporte.</summary>
     public string? Empresa_Transportista { get; set; }
+
+    // ── Despacho (D-276): salida de productos. Si Es_Despacho, se crea con ERP_CAF_SOLICITUD_CREAR_DESPACHO (todo o nada) ──
+    public bool Es_Despacho { get; set; }
+    /// <summary>N.º de OF (obligatorio), separados por «;». Empresa_Visitante lleva el cliente o destino.</summary>
+    public string? Numeros_OF { get; set; }
+    public string? Numeros_OV { get; set; }
+    public string? Numeros_Orden { get; set; }
+    /// <summary>SERVICIO_APP | PROPIO_CLIENTE | CONTRATADO; vacío = el que corresponda a la empresa.</summary>
+    public string? Despacho_Transporte { get; set; }
+    /// <summary>Empresas del grupo que despachan (la primera es la principal).</summary>
+    public List<long> IDs_Empresas { get; set; } = new();
+    // D-279: despacho sin OF (se pide una descripción) y RUC de la empresa de transporte (con el nombre en Empresa_Transportista)
+    public bool Despacho_Sin_OF { get; set; }
+    public string? Despacho_Descripcion { get; set; }
+    public string? Empresa_Transportista_RUC { get; set; }
 }
 
 /// <summary>Datos opcionales de un transportista (la persona ya está entre las personas de la solicitud).</summary>

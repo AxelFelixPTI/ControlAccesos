@@ -106,7 +106,7 @@ public sealed class HistorialAlmacenController : Controller
 
     private static string EstadoEntrega(string? e) => e switch
     {
-        "PROGRAMADO" => "Programado", "EN_ESPERA" => "En espera", "INGRESO" => "Ingresó", "EN_ATENCION" => "En atención", "RECEPCIONADO" => "Recepción culminada",
+        "PROGRAMADO" => "Programado", "EN_ESPERA" => "En espera", "INGRESO" => "Ingresó", "EN_ATENCION" => "En atención", "RECEPCIONADO" => "Atención culminada",
         "SALIO" => "Salió", "CIERRE_FORZADO" => "Cierre forzado", "NO_SE_PRESENTO" => "No se presentó", _ => e ?? string.Empty,
     };
 
