@@ -73,6 +73,66 @@ public sealed class Repo_Catalogo_Licencia : RepoHelpers, IRepo_Catalogo_Licenci
         }
     }
 
+    // ── Roles compuestos (D-280) ──────────────────────────────────
+    public async Task<Result<List<Dto_Rol>>> RolesListarAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var l = await _exec.EjecutarLecturaAsync(clave: Conn, funcion: "ERP_CATALOGO_ROL_LISTAR", bind: p => { }, map: rd => new Dto_Rol
+            {
+                ID_Catalogo_Rol = RdLong(rd, "ID_Catalogo_Rol"), Codigo = RdStr(rd, "Codigo"), Nombre = RdStr(rd, "Nombre"), Descripcion = RdStrN(rd, "Descripcion"),
+                Activo = RdStr(rd, "Activo"), Licencias = RdStr(rd, "Licencias"), NLicencias = RdLong(rd, "NLicencias"), NUsuarios = RdLong(rd, "NUsuarios"),
+            }, ct: ct);
+            return Result<List<Dto_Rol>>.Ok(l);
+        }
+        catch (Exception ex) { return Result<List<Dto_Rol>>.Fail(ex.InnerException?.Message ?? ex.Message); }
+    }
+
+    public async Task<Result<List<Dto_Rol_Licencia>>> RolLicenciasListarAsync(long idRol, CancellationToken ct = default)
+    {
+        try
+        {
+            var l = await _exec.EjecutarLecturaAsync(clave: Conn, funcion: "ERP_CATALOGO_ROL_LICENCIAS_LISTAR", bind: p => AddLongReq(p, "HV_ID_Catalogo_Rol", idRol), map: rd => new Dto_Rol_Licencia
+            {
+                ID_Catalogo_Licencia = RdLong(rd, "ID_Catalogo_Licencia"), Codigo = RdStr(rd, "Codigo"), Descripcion = RdStr(rd, "Descripcion"),
+                Modulo = RdStr(rd, "Modulo"), Incluida = RdStr(rd, "Incluida") == "Y",
+            }, ct: ct);
+            return Result<List<Dto_Rol_Licencia>>.Ok(l);
+        }
+        catch (Exception ex) { return Result<List<Dto_Rol_Licencia>>.Fail(ex.InnerException?.Message ?? ex.Message); }
+    }
+
+    public async Task<ResultSp<long>> RolGuardarAsync(Dto_Rol_Guardar dto, long usuarioId, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraConIdAsync(
+            clave: Conn,
+            procedimiento: "ERP_CATALOGO_ROL_GUARDAR",
+            columnaId: "HV_ID_Result",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_ID_Catalogo_Rol", dto.ID_Catalogo_Rol);
+                AddStrReq(p, "HV_Nombre", dto.Nombre);
+                AddStr(p, "HV_Descripcion", dto.Descripcion);
+                AddChar1(p, "HV_Activo", dto.Activo ? "Y" : "N");
+                AddStrReq(p, "HV_IDs_Licencia", string.Join(",", dto.Licencias.Distinct()));
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+            },
+            ct: ct);
+    }
+
+    public async Task<ResultSp> RolEliminarAsync(long idRol, long usuarioId, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraAsync(
+            clave: Conn,
+            procedimiento: "ERP_CATALOGO_ROL_ELIMINAR",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_ID_Catalogo_Rol", idRol);
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+            },
+            ct: ct);
+    }
+
     // ══════════════════════════════════════════════════════════════
     // MAPPERS (columnas = las que devuelve cada rutina)
     // ══════════════════════════════════════════════════════════════

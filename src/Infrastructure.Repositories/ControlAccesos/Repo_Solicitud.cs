@@ -596,6 +596,50 @@ public sealed class Repo_Solicitud : RepoHelpers, IRepo_Solicitud
             ct: ct);
     }
 
+    // D-282: alias de correo personales
+    public async Task<Result<List<Dto_Correo_Alias>>> CorreoAliasListarAsync(long usuarioId, CancellationToken ct = default)
+    {
+        try
+        {
+            var lista = await _exec.EjecutarLecturaAsync(
+                clave: Conn,
+                funcion: "ERP_CAF_CORREO_ALIAS_LISTAR",
+                bind: p => AddLongReq(p, "HV_UsuarioID", usuarioId),
+                map: rd => new Dto_Correo_Alias { Id = RdLong(rd, "ID_Correo_Alias"), Nombre = RdStr(rd, "Nombre"), Correos = RdStr(rd, "Correos"), Cantidad = RdInt(rd, "Cantidad") },
+                ct: ct);
+            return Result<List<Dto_Correo_Alias>>.Ok(lista);
+        }
+        catch (Exception ex) { return Result<List<Dto_Correo_Alias>>.Fail(ex.InnerException?.Message ?? ex.Message); }
+    }
+
+    public async Task<ResultSp> CorreoAliasGuardarAsync(long usuarioId, long id, string? nombre, string? correos, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraAsync(
+            clave: Conn,
+            procedimiento: "ERP_CAF_CORREO_ALIAS_GUARDAR",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+                AddLongReq(p, "HV_ID_Alias", id);
+                AddStr(p, "HV_Nombre", nombre);
+                AddStr(p, "HV_Correos", correos);
+            },
+            ct: ct);
+    }
+
+    public async Task<ResultSp> CorreoAliasEliminarAsync(long usuarioId, long id, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraAsync(
+            clave: Conn,
+            procedimiento: "ERP_CAF_CORREO_ALIAS_ELIMINAR",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+                AddLongReq(p, "HV_ID_Alias", id);
+            },
+            ct: ct);
+    }
+
     public async Task<Result<List<Dto_Empresa_Transporte>>> EmpresasTransporteBuscarAsync(string texto, CancellationToken ct = default)
     {
         try

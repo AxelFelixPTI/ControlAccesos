@@ -64,8 +64,19 @@ public sealed class UsuarioGuardarVM
     public string? Correo { get; set; }
     private string? _empresaExterna;
     public string? EmpresaExterna { get => _empresaExterna; set => _empresaExterna = Mayus.De(value); }
-    public List<long> Roles { get; set; } = new();   // ids de licencia LIC_CAF_*
+    public List<long> Roles { get; set; } = new();   // ids de licencia LIC_CAF_* concedidas sueltas
+    public List<long> RolesCompuestos { get; set; } = new();   // D-280: ids de rol (conjuntos de licencias)
     public bool Activo { get; set; } = true;
+}
+
+/// <summary>D-280: crear o modificar un rol compuesto (Id = 0 crea).</summary>
+public sealed class RolGuardarVM
+{
+    public long Id { get; set; }
+    public string? Nombre { get; set; }
+    public string? Descripcion { get; set; }
+    public bool Activo { get; set; } = true;
+    public List<long> Licencias { get; set; } = new();
 }
 
 public sealed class IdVM

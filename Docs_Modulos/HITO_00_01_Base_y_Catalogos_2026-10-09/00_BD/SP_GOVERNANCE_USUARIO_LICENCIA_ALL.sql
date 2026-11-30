@@ -18,16 +18,17 @@ SET search_path TO "CAF_GOVERNANCE";
 -- -----------------------------------------------------------------------------
 -- 1. ERP_USUARIO_LICENCIA_LISTAR_POR_PADRE  (también carga los permisos al login)
 -- -----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS "ERP_USUARIO_LICENCIA_LISTAR_POR_PADRE"(BIGINT);   -- D-280: nueva columna «Directa» (HANA no admite cambiar el RETURNS en sitio)
 CREATE OR REPLACE FUNCTION "ERP_USUARIO_LICENCIA_LISTAR_POR_PADRE"("HV_ID_Usuario" BIGINT)
 RETURNS TABLE ("ID_Usuario_Licencia" BIGINT, "ID_Usuario" BIGINT, "ID_Catalogo_Licencia" BIGINT, "Codigo_Licencia" VARCHAR,
-               "Licencia" VARCHAR, "ID_Catalogo_Sede" BIGINT, "Codigo_Sede" VARCHAR, "Sede" VARCHAR, "CreateDate" TIMESTAMP)
+               "Licencia" VARCHAR, "ID_Catalogo_Sede" BIGINT, "Codigo_Sede" VARCHAR, "Sede" VARCHAR, "CreateDate" TIMESTAMP, "Directa" CHAR)
 LANGUAGE plpgsql SET search_path TO "CAF_GOVERNANCE" AS $$
 #variable_conflict use_column
 BEGIN
     -- V1.0 2026-10-11
     RETURN QUERY
     SELECT T0."ID_Usuario_Licencia", T0."ID_Usuario", T0."ID_Catalogo_Licencia", L."Codigo", L."Descripcion",
-           T0."ID_Catalogo_Sede", S."Codigo", S."Descripcion", T0."CreateDate"
+           T0."ID_Catalogo_Sede", S."Codigo", S."Descripcion", T0."CreateDate", T0."Directa"
       FROM "Usuario_Licencia" T0
       JOIN "Catalogo_Licencia" L ON L."ID_Catalogo_Licencia" = T0."ID_Catalogo_Licencia"
       JOIN "Catalogo_Sede" S     ON S."ID_Catalogo_Sede" = T0."ID_Catalogo_Sede"
@@ -75,10 +76,15 @@ BEGIN
          WHERE "ID_Usuario" = "HV_ID_Usuario" AND "ID_Catalogo_Licencia" = "HV_ID_Catalogo_Licencia" AND "ID_Catalogo_Sede" = "HV_ID_Catalogo_Sede";
 
         IF lv_id IS NOT NULL AND lv_eliminado = 'N' THEN
+            IF (SELECT "Directa" FROM "Usuario_Licencia" WHERE "ID_Usuario_Licencia" = lv_id) = 'N' THEN
+                -- D-280: ya la tenía por un rol; ahora además suelta (se conserva aunque se retire el rol)
+                UPDATE "Usuario_Licencia" SET "Directa" = 'Y', "UsuarioID_Update" = "HV_UsuarioID_Create", "UpdateDate" = CURRENT_TIMESTAMP WHERE "ID_Usuario_Licencia" = lv_id;
+                "HV_ID_Usuario_Licencia_Result" := lv_id; "HV_Codigo_Resp" := 100; "HV_Mensaje" := 'Licencia asignada correctamente.'; RETURN;
+            END IF;
             "HV_Codigo_Resp" := 101; "HV_Mensaje" := 'El usuario ya tiene esa licencia en esa sede.'; RETURN;
         ELSIF lv_id IS NOT NULL THEN
             UPDATE "Usuario_Licencia"
-               SET "Eliminado" = 'N', "UsuarioID_Update" = "HV_UsuarioID_Create", "UpdateDate" = CURRENT_TIMESTAMP
+               SET "Eliminado" = 'N', "Directa" = 'Y', "UsuarioID_Update" = "HV_UsuarioID_Create", "UpdateDate" = CURRENT_TIMESTAMP
              WHERE "ID_Usuario_Licencia" = lv_id;
             "HV_ID_Usuario_Licencia_Result" := lv_id;
         ELSE
@@ -138,6 +144,18 @@ BEGIN
             END IF;
         END IF;
 
+        IF EXISTS (SELECT 1 FROM "Usuario_Licencia" UL
+                     JOIN "Usuario_Rol" UR ON UR."ID_Usuario" = UL."ID_Usuario" AND UR."ID_Catalogo_Sede" = UL."ID_Catalogo_Sede" AND UR."Eliminado" = 'N'
+                     JOIN "Catalogo_Rol" R ON R."ID_Catalogo_Rol" = UR."ID_Catalogo_Rol" AND R."Eliminado" = 'N' AND R."Activo" = 'Y'
+                     JOIN "Rol_Licencia" RL ON RL."ID_Catalogo_Rol" = R."ID_Catalogo_Rol" AND RL."Eliminado" = 'N' AND RL."ID_Catalogo_Licencia" = UL."ID_Catalogo_Licencia"
+                    WHERE UL."ID_Usuario_Licencia" = "HV_ID_Usuario_Licencia") THEN
+            -- D-280: además la concede un rol: deja de ser suelta, pero sigue vigente mientras tenga ese rol
+            UPDATE "Usuario_Licencia" SET "Directa" = 'N', "UsuarioID_Update" = "HV_UsuarioID_Update", "UpdateDate" = CURRENT_TIMESTAMP
+             WHERE "ID_Usuario_Licencia" = "HV_ID_Usuario_Licencia";
+            "HV_Codigo_Resp" := 100;
+            "HV_Mensaje"     := 'Se quitó la asignación suelta; la licencia sigue porque la concede un rol del usuario.';
+            RETURN;
+        END IF;
         UPDATE "Usuario_Licencia"
            SET "Eliminado" = 'Y', "UsuarioID_Update" = "HV_UsuarioID_Update", "UpdateDate" = CURRENT_TIMESTAMP
          WHERE "ID_Usuario_Licencia" = "HV_ID_Usuario_Licencia";

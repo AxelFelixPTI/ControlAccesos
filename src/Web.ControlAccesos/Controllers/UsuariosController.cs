@@ -72,14 +72,86 @@ public sealed class UsuariosController : Controller
                 tiposDoc = td.Data!.Select(x => new { id = x.ID_Catalogo, texto = x.Codigo }),
                 roles = RolesGestionados(lic.Data!).Select(x => new { id = x.ID_Catalogo, codigo = x.Codigo, nombre = Nombre(x.Descripcion), descripcion = Detalle(x.Descripcion) }),
                 personal = per.Data!.Select(p => new { id = p.ID_Personal, texto = p.Nombre_Completo + " · " + p.Area, tieneUsuario = p.Tiene_Usuario == "Y", activo = p.Activo == "Y" }),
+                rolesCompuestos = await RolesConLicenciasAsync(ct),
             }
         });
+    }
+
+    // ── D-280: roles compuestos ──────────────────────────────────────────
+
+    /// <summary>Roles activos con los ids de las licencias que incluyen (para la ventana del usuario).</summary>
+    private async Task<object> RolesConLicenciasAsync(CancellationToken ct)
+    {
+        var r = await _licencias.RolesListarAsync(ct);
+        var salida = new List<object>();
+        if (!r.Success) return salida;
+        foreach (var x in r.Data!.Where(x => x.Activo == "Y"))
+        {
+            var l = await _licencias.RolLicenciasListarAsync(x.ID_Catalogo_Rol, ct);
+            salida.Add(new { id = x.ID_Catalogo_Rol, nombre = x.Nombre, descripcion = x.Descripcion, licenciaIds = l.Success ? l.Data!.Where(z => z.Incluida).Select(z => z.ID_Catalogo_Licencia) : Enumerable.Empty<long>() });
+        }
+        return salida;
+    }
+
+    /// <summary>Qué tiene hoy el usuario en VES: ids de roles y de licencias sueltas (Directa).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Asignaciones(long id, CancellationToken ct)
+    {
+        var sedes = await _sedes.ListarAsync(false, ct);
+        var sede = sedes.Success ? sedes.Data!.FirstOrDefault(x => x.Codigo == SedeCodigo)?.ID_Catalogo : null;
+        if (sede is null) return Falla("No se encontró la sede " + SedeCodigo + ".");
+        var ro = await _usuarios.RolesListarAsync(id, ct);
+        var li = await _usuarios.LicenciasListarAsync(id, ct);
+        if (!ro.Success) return Falla(ro.Message);
+        if (!li.Success) return Falla(li.Message);
+        return Json(new
+        {
+            success = true,
+            data = new
+            {
+                roles = ro.Data!.Where(r => r.ID_Catalogo_Sede == sede.Value).Select(r => r.ID_Catalogo_Rol),
+                directas = li.Data!.Where(l => l.ID_Catalogo_Sede == sede.Value && l.Directa == "Y").Select(l => l.ID_Catalogo_Licencia),
+            }
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> RolesListar(CancellationToken ct)
+    {
+        var r = await _licencias.RolesListarAsync(ct);
+        if (!r.Success) return Falla(r.Message);
+        return Json(new { success = true, data = r.Data!.Select(x => new { id = x.ID_Catalogo_Rol, nombre = x.Nombre, descripcion = x.Descripcion, activo = x.Activo == "Y", licencias = x.Licencias, nLicencias = x.NLicencias, nUsuarios = x.NUsuarios }) });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> RolDetalle(long id, CancellationToken ct)
+    {
+        var l = await _licencias.RolLicenciasListarAsync(id, ct);
+        if (!l.Success) return Falla(l.Message);
+        return Json(new { success = true, data = RolesGestionadosDe(l.Data!).Select(x => new { id = x.ID_Catalogo_Licencia, nombre = Nombre(x.Descripcion), descripcion = Detalle(x.Descripcion), incluida = x.Incluida }) });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RolGuardar([FromBody] RolGuardarVM m, CancellationToken ct)
+    {
+        var r = await _licencias.RolGuardarAsync(new Dto_Rol_Guardar
+        {
+            ID_Catalogo_Rol = m.Id, Nombre = (m.Nombre ?? string.Empty).Trim(), Descripcion = Vacio(m.Descripcion), Activo = m.Activo, Licencias = m.Licencias,
+        }, User.UsuarioId(), ct);
+        return r.Success ? Json(new { success = true, id = r.Data, message = r.Message }) : Falla(r.Message);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RolEliminar([FromBody] IdVM m, CancellationToken ct)
+    {
+        var r = await _licencias.RolEliminarAsync(m.Id, User.UsuarioId(), ct);
+        return r.Success ? Json(new { success = true, message = r.Message }) : Falla(r.Message);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Guardar([FromBody] UsuarioGuardarVM m, CancellationToken ct)
     {
-        if (m.Roles.Count == 0) return Falla("Marque al menos un rol.");
+        if (m.Roles.Count == 0 && m.RolesCompuestos.Count == 0) return Falla("Marque al menos un rol o una licencia.");
 
         var lic = await _licencias.ListarAsync(false, ct);
         var sedes = await _sedes.ListarAsync(false, ct);
@@ -129,6 +201,18 @@ public sealed class UsuariosController : Controller
             if (!a.Success) return Json(new { success = false, message = a.Message, errors = Errores(a) });
         }
 
+        // D-280: primero los roles compuestos (materializan sus licencias), luego las licencias sueltas.
+        var rolesOk = await _licencias.RolesListarAsync(ct);
+        if (!rolesOk.Success) return Json(new { success = false, id = idUsuario, message = rolesOk.Message });
+        var rolesValidos = rolesOk.Data!.Where(r => r.Activo == "Y").Select(r => r.ID_Catalogo_Rol).ToList();
+        var actuales = await _usuarios.RolesListarAsync(idUsuario, ct);
+        var yaTiene = actuales.Success ? actuales.Data!.Where(r => r.ID_Catalogo_Sede == sede.Value).Select(r => r.ID_Catalogo_Rol).ToList() : new List<long>();
+        // un rol que ya tenía y quedó inactivo se conserva tal cual; solo se aceptan roles activos nuevos
+        if (m.RolesCompuestos.Any(r => !rolesValidos.Contains(r) && !yaTiene.Contains(r))) return Falla("Rol no válido.");
+        var sr = await _usuarios.SincronizarRolesAsync(idUsuario, sede.Value, m.RolesCompuestos, admin, ct);
+        if (!sr.Success)
+            return Json(new { success = false, id = idUsuario, message = (m.Id == 0 ? "El usuario se creó, pero los roles no se pudieron asignar: " : "Los datos se guardaron, pero los roles no se pudieron actualizar: ") + sr.Message });
+
         var s = await _usuarios.SincronizarLicenciasAsync(idUsuario, sede.Value, m.Roles, gestionadas, admin, ct);
         if (!s.Success)
             return Json(new { success = false, id = idUsuario, message = (m.Id == 0 ? "El usuario se creó, pero los roles no se pudieron asignar: " : "Los datos se guardaron, pero los roles no se pudieron actualizar: ") + s.Message });
@@ -177,6 +261,9 @@ public sealed class UsuariosController : Controller
     private static string[] RolesEnSede(string? licencias)
         => (licencias ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(x => x.Split('@')).Where(p => p.Length == 2 && p[1] == SedeCodigo).Select(p => p[0]).ToArray();
+
+    private static IEnumerable<Dto_Rol_Licencia> RolesGestionadosDe(IEnumerable<Dto_Rol_Licencia> l)
+        => l.Where(x => x.Codigo.StartsWith(PrefijoLicencia, StringComparison.Ordinal));
 
     private static string Nombre(string descripcion) => descripcion.Contains(':') ? descripcion[..descripcion.IndexOf(':')].Trim() : descripcion;
     private static string Detalle(string descripcion) => descripcion.Contains(':') ? descripcion[(descripcion.IndexOf(':') + 1)..].Trim() : string.Empty;

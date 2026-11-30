@@ -1,0 +1,21 @@
+@{ ViewData["Titulo"] = "Cupos de atención"; ViewData["Migas"] = "Almacén · Sede VES"; }
+<div class="stack" id="caf-catalogos" data-url-pa-listar="@Url.Action("Listar", "Parametros")" data-url-pa-guardar="@Url.Action("Guardar", "Parametros")">
+    @Html.AntiForgeryToken()
+    <section class="card" id="caf-parametros">
+        <div class="card-hd">
+            <div>
+                <h3>Cupos de atención</h3>
+                <p class="small muted">Cuántas entregas puede atender a la vez cada empresa y cada almacenero. «General» es el valor que usan las empresas que no tienen cupo propio.</p>
+            </div>
+        </div>
+        <div class="tw">
+            <table class="tabla">
+                <thead><tr><th class="stk">Cupo</th><th>Valor</th><th></th></tr></thead>
+                <tbody id="pa-filas"><tr><td colspan="3" class="vacio">Cargando...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="~/js/caf.js" asp-append-version="true"></script>
+<script src="~/js/catalogos/parametros.js" asp-append-version="true"></script>

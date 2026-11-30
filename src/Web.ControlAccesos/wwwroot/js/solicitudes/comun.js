@@ -255,9 +255,18 @@ var SOL = (function () {
         input.addEventListener('paste', function (e) { var t = (e.clipboardData || window.clipboardData).getData('text'); if (/[;,\s]/.test(t.trim())) { e.preventDefault(); agregar(t); input.focus(); } });
         input.addEventListener('blur', function () { setTimeout(function () { if (input.value.trim()) agregar(input.value); }, 200); });
         caja.addEventListener('click', function () { input.focus(); });
+        // D-282: los alias del usuario (listas de correos) se ofrecen primero; al elegir uno se agregan todos sus correos.
+        var alias = null;
+        function aliasPropios() {
+            if (alias) return Promise.resolve(alias);
+            return CAF.pedir('/AliasCorreo/Listar').then(function (r) { alias = r.success ? r.data : []; return alias; });
+        }
         var sug = sugerencias(input, 2, function (q) {
-            return CAF.pedir(urlSug + '?q=' + encodeURIComponent(q)).then(function (r) {
-                return r.success ? r.data.filter(function (c) { return lista.indexOf(c.correo) < 0; }).map(function (c) { return { t: c.correo, s: c.nombre || 'usado antes', v: c.correo }; }) : [];
+            var qn = q.toLowerCase();
+            return Promise.all([aliasPropios(), CAF.pedir(urlSug + '?q=' + encodeURIComponent(q))]).then(function (res) {
+                var ali = res[0].filter(function (a) { return a.nombre.toLowerCase().indexOf(qn) >= 0; }).map(function (a) { return { t: '👥 ' + a.nombre, s: 'Alias · ' + a.cantidad + (a.cantidad === 1 ? ' correo' : ' correos'), v: a.correos }; });
+                var r = res[1];
+                return ali.concat(r.success ? r.data.filter(function (c) { return lista.indexOf(c.correo) < 0; }).map(function (c) { return { t: c.correo, s: c.nombre || 'usado antes', v: c.correo }; }) : []);
             });
         }, function (c) { agregar(c); input.focus(); });
         raiz.appendChild(caja); raiz.appendChild(sug); raiz.appendChild(aviso);
@@ -951,6 +960,6 @@ var SOL = (function () {
         return { nodo: nodo, recargar: cargar };
     }
 
-    return { fechaVisita: fechaVisita, celdaHorario: celdaHorario, panelCorreos: panelCorreos, reenviarCorreo: reenviarCorreo, notaCorreo: notaCorreo, chipTipo: chipTipo, chipEmpresa: chipEmpresa, personasLista: personasLista, textoHoras: textoHoras, selectorDias: selectorDias, nombreDia: nombreDia, transportistasNodo: transportistasNodo, filtroTipos: filtroTipos, el: el, chipEstado: chipEstado, chipAtraso: chipAtraso, chipFranja: chipFranja, estadoNodo: estadoNodo, avisoPlazo: avisoPlazo, chipPersona: chipPersona, textoIngreso: textoIngreso, hoy: hoy, fechaLarga: fechaLarga, campo: campo, fila: fila, w: w, opcional: opcional,
+    return { chipsCorreo: chipsCorreo, fechaVisita: fechaVisita, celdaHorario: celdaHorario, panelCorreos: panelCorreos, reenviarCorreo: reenviarCorreo, notaCorreo: notaCorreo, chipTipo: chipTipo, chipEmpresa: chipEmpresa, personasLista: personasLista, textoHoras: textoHoras, selectorDias: selectorDias, nombreDia: nombreDia, transportistasNodo: transportistasNodo, filtroTipos: filtroTipos, el: el, chipEstado: chipEstado, chipAtraso: chipAtraso, chipFranja: chipFranja, estadoNodo: estadoNodo, avisoPlazo: avisoPlazo, chipPersona: chipPersona, textoIngreso: textoIngreso, hoy: hoy, fechaLarga: fechaLarga, campo: campo, fila: fila, w: w, opcional: opcional,
              errores: errores, esEntrega: esEntrega, filasEntrega: filasEntrega, cargarOpciones: cargarOpciones, placaObligatoria: function () { return placaObl; }, formDatos: formDatos, formPersona: formPersona };
 })();

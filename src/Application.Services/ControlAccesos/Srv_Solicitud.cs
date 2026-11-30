@@ -353,6 +353,33 @@ public sealed class Srv_Solicitud : ISrv_Solicitud
         catch (Exception ex) { _logger.LogError(ex, "TRANSPORTE_RUC_GUARDAR Solicitud ID={ID} ERROR", solicitudId); return Result.Fail(ex.Message); }
     }
 
+    // D-282: alias de correo personales
+    public async Task<Result<List<Dto_Correo_Alias>>> CorreoAliasListarAsync(long usuarioId, CancellationToken ct = default)
+    {
+        try { return await _repo.CorreoAliasListarAsync(usuarioId, ct).ConfigureAwait(false); }
+        catch (Exception ex) { _logger.LogError(ex, "CORREO_ALIAS_LISTAR ERROR"); return Result<List<Dto_Correo_Alias>>.Fail(ex.Message); }
+    }
+
+    public async Task<Result> CorreoAliasGuardarAsync(long usuarioId, long id, string? nombre, string? correos, CancellationToken ct = default)
+    {
+        try
+        {
+            var sp = await _repo.CorreoAliasGuardarAsync(usuarioId, id, nombre, correos, ct).ConfigureAwait(false);
+            return sp.Ok ? Result.Ok(sp.Mensaje) : Result.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+        }
+        catch (Exception ex) { _logger.LogError(ex, "CORREO_ALIAS_GUARDAR ERROR"); return Result.Fail(ex.Message); }
+    }
+
+    public async Task<Result> CorreoAliasEliminarAsync(long usuarioId, long id, CancellationToken ct = default)
+    {
+        try
+        {
+            var sp = await _repo.CorreoAliasEliminarAsync(usuarioId, id, ct).ConfigureAwait(false);
+            return sp.Ok ? Result.Ok(sp.Mensaje) : Result.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+        }
+        catch (Exception ex) { _logger.LogError(ex, "CORREO_ALIAS_ELIMINAR ERROR"); return Result.Fail(ex.Message); }
+    }
+
     public async Task<Result<List<Dto_Empresa_Transporte>>> EmpresasTransporteBuscarAsync(string texto, CancellationToken ct = default)
     {
         try { return await _repo.EmpresasTransporteBuscarAsync(texto, ct).ConfigureAwait(false); }

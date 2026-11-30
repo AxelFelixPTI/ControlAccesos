@@ -317,3 +317,10 @@ La columna **Registrado** es la fecha de la entrega en que apareció cada punto.
 
 | P-184 | **D-279:** revisar en navegador: vista Día por defecto, barra fija de filtros rápidos (¿tapa contenido en móvil?), tarjetas proveedor/despacho, formulario sin OF, empresa de transporte con autocompletado, bloqueo de «Sin ingreso vehicular». C# sin compilar. | 2026-11-29 | Abierto |
 | P-185 | **D-279:** en proveedor el RUC de la empresa de transporte se guarda en una llamada aparte (no atómica); si falla, la solicitud queda creada sin RUC. Evaluar moverlo dentro del SP de creación. Asignar la licencia `LIC_CAF_COORD_DESPACHO` a los coordinadores. | 2026-11-29 | Abierto |
+
+| P-186 | **D-280:** revisar en navegador la ventana de roles y la de usuario (marcado/bloqueo «por rol»). C# sin compilar. Los roles de ejemplo («Rol Solicitante», etc.) los crea el administrador; no se sembró ninguno. La lista de usuarios sigue mostrando licencias (incluye las que vienen de roles), no nombres de rol. | 2026-11-29 | Abierto |
+| P-187 | **D-280:** al desactivar un rol, sus licencias se retiran de los usuarios la próxima vez que se sincronicen (editar el rol o el usuario); no hay sincronización inmediata al activar/desactivar solo. Revisar si se quiere inmediata. | 2026-11-29 | Abierto |
+
+| P-188 | **D-281:** asignar `LIC_CAF_CUPOS` (sola o en un rol) a quien deba ajustar cupos y revisar la pantalla «Cupos de atención». Decidir si la capacidad de la esclusa (`EXCLUSA_CAPACIDAD`) también debe entrar en esta licencia; hoy no. C# sin compilar; nada visto en navegador. | 2026-11-29 | Abierto |
+
+| P-186 | **D-282:** los alias se expanden al elegirlos (no se guardan como referencia). Si se quiere que un cambio del alias afecte solicitudes aún no enviadas o futuros reenvíos, habrá que guardar la referencia y expandir al enviar. Revisar en navegador la pantalla y la sugerencia 👥. C# sin compilar. | 2026-11-29 | Abierto |

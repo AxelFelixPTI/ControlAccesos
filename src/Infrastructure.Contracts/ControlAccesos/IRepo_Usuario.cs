@@ -15,6 +15,11 @@ public interface IRepo_Usuario
     Task<ResultSp> ActualizarAsync(Dto_Usuario_Actualizar dto, long usuarioId, CancellationToken ct = default);
     Task<ResultSp> LicenciaQuitarAsync(long idUsuarioLicencia, long usuarioId, CancellationToken ct = default);
 
+    // Roles compuestos (D-280)
+    Task<Result<List<Dto_Usuario_Rol>>> RolesListarAsync(long idUsuario, CancellationToken ct = default);
+    Task<ResultSp<long>> RolAgregarAsync(long idUsuario, long idRol, long idSede, long usuarioId, CancellationToken ct = default);
+    Task<ResultSp> RolQuitarAsync(long idUsuarioRol, long usuarioId, CancellationToken ct = default);
+
     // ── Autenticación (Hito de login) ────────────────────────
     Task<Result<Dto_Usuario_Credencial?>> AutenticacionPorCorreoAsync(string correo, CancellationToken ct = default);
     Task<Result<Dto_Usuario_Token?>> AutenticacionPorTokenAsync(string tokenHash, CancellationToken ct = default);

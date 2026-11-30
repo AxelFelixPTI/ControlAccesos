@@ -1,17 +1,14 @@
-# Entrega D-279 · Despacho: ajustes de la revisión
+# Entrega D-282 · Alias de correo personales
 
-Aplicar con `restaurar_bd.ps1` (hay SQL nuevo: `48_ALTER_DESPACHO_AJUSTES.sql` y `SP_CAF_SOLICITUD_EMPRESA_TRANSPORTE_ALL.sql`; cambian varios SP) y copiar los archivos del ZIP respetando carpetas.
+Aplicar con `restaurar_bd.ps1` (SQL nuevo: `51_ALTER_CORREO_ALIAS.sql`, `SP_CAF_CORREO_ALIAS_ALL.sql`) y copiar los archivos del ZIP respetando carpetas.
 
 ## Qué verá
-- Calendario siempre en vista **Día**; barra fija al pie con filtros rápidos y contadores (Almacén: En espera / En atención / Pausado; Vigilancia: Programado / Atención culminada; todos: Ocupa exclusa).
-- Estado «Atención culminada». Tarjetas de proveedor y despacho claramente distintas.
-- Formulario: «Datos principales» con empresa de transporte (nombre + RUC, opcional, autocompletado desde empresas ya registradas); despacho sin OF; OV/orden y contacto retráctiles (también en proveedor); transporte con todas las opciones y campo «Servicio» (Cabify).
-- Confirmar disponibilidad: «Sin ingreso vehicular» bloqueado en despacho mientras el parámetro lo prohíba.
+- Menú **Personalización → Alias de correo**: crear, editar y eliminar alias (nombre + hasta 100 correos; se puede pegar una lista completa). Cada usuario ve solo los suyos.
+- En «Correos en copia» (solicitudes y demás campos con el selector de correos): al escribir el nombre aparece el alias primero (👥, «Alias · N correos»); al elegirlo se agregan todos sus correos como etiquetas, que se pueden quitar una a una.
+- Importante: el alias se **expande al elegirlo**. La solicitud guarda los correos individuales; si luego cambia el alias, las solicitudes ya creadas no cambian.
 
 ## Probado
-- Reconstrucción completa de la BD y todas las suites SQL (Despacho 116/116, escritura 1037/1037, permisos 45/45, etc.; la falla conocida de orden en Lectura pasa al repetir).
-- `node --check` de todos los JS y prueba del formulario en un DOM simulado (jsdom): opciones de transporte, sin OF, RUC obligatorio con nombre, contacto.
+- Reconstrucción completa de la BD y todas las suites SQL, incluida la nueva `PRUEBAS_FASE1_CORREO_ALIAS.sql` (18/18: validaciones, unicidad por usuario, aislamiento entre usuarios, edición, baja, reutilizar nombre).
+- `node --check` y prueba en DOM simulado (jsdom): el alias aparece primero al escribir, al elegirlo agrega sus correos, la pantalla lista y abre el formulario.
 ## NO probado
-- **C# sin compilar** (sin dotnet). Nada visto en navegador (barra fija, estilos, modal). Correos; HANA.
-## Falta
-- Pantalla de transporte por empresa y de parámetros nuevos, plantillas de correo (P-181), asignar licencia `LIC_CAF_COORD_DESPACHO`.
+- **C# sin compilar**; nada visto en navegador; que el menú «Personalización» se vea como se espera con distintos roles activos; HANA.

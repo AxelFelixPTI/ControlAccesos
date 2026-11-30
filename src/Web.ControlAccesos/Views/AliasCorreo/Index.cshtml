@@ -1,0 +1,23 @@
+@{ ViewData["Titulo"] = "Alias de correo"; ViewData["Migas"] = "Personalización"; }
+<div class="stack" id="caf-alias">
+    @Html.AntiForgeryToken()
+    <section class="card">
+        <div class="card-hd">
+            <div>
+                <h3>Mis alias de correo</h3>
+                <p class="small muted">Un alias es una lista de correos con un nombre (por ejemplo «Correos_Ventas»). Al escribir «Correos en copia» en una solicitud, busque el alias por su nombre y se agregan todos sus correos. Son solo suyos: nadie más los ve.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="al-nuevo">+ Nuevo alias</button>
+        </div>
+        <div class="tw">
+            <table class="tabla">
+                <thead><tr><th class="stk">Alias</th><th>Correos</th><th></th></tr></thead>
+                <tbody id="al-filas"><tr><td colspan="3" class="vacio">Cargando...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="~/js/caf.js" asp-append-version="true"></script>
+<script src="~/js/solicitudes/comun.js" asp-append-version="true"></script>
+<script src="~/js/personalizacion/alias.js" asp-append-version="true"></script>

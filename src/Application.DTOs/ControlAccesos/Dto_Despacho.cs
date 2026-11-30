@@ -17,6 +17,15 @@ public sealed class Dto_Despacho_Datos
     public string? Empresa_Transportista_RUC { get; set; }
 }
 
+/// <summary>D-282: alias de correo personal (lista de correos con un nombre).</summary>
+public sealed class Dto_Correo_Alias
+{
+    public long Id { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+    public string Correos { get; set; } = string.Empty;
+    public int Cantidad { get; set; }
+}
+
 /// <summary>D-279: sugerencia de empresa de transporte (RUC y nombre) para autocompletar.</summary>
 public sealed class Dto_Empresa_Transporte
 {

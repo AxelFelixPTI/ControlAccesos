@@ -34,11 +34,22 @@ BEGIN
 
     -- ===================================================== CARGA INICIAL
     SELECT COUNT(*) INTO v_n FROM "CAF_GOVERNANCE"."ERP_CATALOGO_PERMISO_LISTAR"();
-    INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('Carga: 27 permisos (D-276 y D-277 suman los de despachos)', '27', v_n::TEXT, '');
+    INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('Carga: 28 permisos (D-276/D-277 suman los de despachos; D-281 el de cupos)', '28', v_n::TEXT, '');
     SELECT COUNT(*) INTO v_n FROM "CAF_GOVERNANCE"."ERP_LICENCIA_PERMISO_LISTAR_POR_PADRE"(v_lic_coo) WHERE "Asignado" = 'Y';
     INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('Carga: Coordinador con 7 permisos', '7', v_n::TEXT, '');
     SELECT COUNT(*) INTO v_n FROM "CAF_GOVERNANCE"."ERP_LICENCIA_PERMISO_LISTAR_POR_PADRE"(v_lic_coo);
-    INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('Pantalla de roles: lista los 27 con su marca', '27', v_n::TEXT, 'asignados y no asignados');
+    INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('Pantalla de roles: lista los 28 con su marca', '28', v_n::TEXT, 'asignados y no asignados');
+    SELECT COUNT(*) INTO v_n FROM "CAF_GOVERNANCE"."Licencia_Permiso" lp
+      JOIN "CAF_GOVERNANCE"."Catalogo_Licencia" l ON l."ID_Catalogo_Licencia" = lp."ID_Catalogo_Licencia" AND l."Codigo" = 'LIC_CAF_CUPOS'
+      JOIN "CAF_GOVERNANCE"."Catalogo_Permiso" p ON p."ID_Catalogo_Permiso" = lp."ID_Catalogo_Permiso" AND p."Codigo" = 'PER_CAF_CUPOS_GESTIONAR';
+    INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('D-281: la licencia de cupos trae su permiso', '1', v_n::TEXT, '');
+    SELECT COUNT(*) INTO v_n FROM "CAF_GOVERNANCE"."Usuario_Licencia" ul
+      JOIN "CAF_GOVERNANCE"."Catalogo_Licencia" l ON l."ID_Catalogo_Licencia" = ul."ID_Catalogo_Licencia" AND l."Codigo" = 'LIC_CAF_CUPOS' WHERE ul."Eliminado" = 'N';
+    INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('D-281: la licencia de cupos no se asigna sola a nadie', '0', v_n::TEXT, '');
+    SELECT COUNT(*) INTO v_n FROM "CAF_GOVERNANCE"."Licencia_Permiso" lp
+      JOIN "CAF_GOVERNANCE"."Catalogo_Licencia" l ON l."ID_Catalogo_Licencia" = lp."ID_Catalogo_Licencia" AND l."Codigo" IN ('LIC_CAF_ALMACEN','LIC_CAF_ALMACEN_DESPACHO')
+      JOIN "CAF_GOVERNANCE"."Catalogo_Permiso" p ON p."ID_Catalogo_Permiso" = lp."ID_Catalogo_Permiso" AND p."Codigo" = 'PER_CAF_CUPOS_GESTIONAR';
+    INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('D-281: Almacén no recibe el permiso de cupos por defecto', '0', v_n::TEXT, 'se da aparte');
     SELECT COUNT(*) INTO v_n FROM "CAF_GOVERNANCE"."ERP_LICENCIA_PERMISO_LISTAR_POR_PADRE"(v_lic_vig) WHERE "Asignado" = 'Y';
     INSERT INTO pruebas (prueba,esperado,obtenido,detalle) VALUES ('Carga: Vigilancia con 4 permisos', '4', v_n::TEXT, '');
     SELECT COUNT(*) INTO v_n FROM "TRIANONSATELITAL_CAF_PRODD"."ERP_CAF_TIPO_ACCESO_PASO_LISTAR_POR_PADRE"(v_tipo_ext);

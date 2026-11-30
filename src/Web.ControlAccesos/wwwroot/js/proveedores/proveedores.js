@@ -55,7 +55,7 @@
         var q = norm(filtro.q).trim();
         if (!q) return true;
         var oc = (e.numerosOc || []).concat(e.numerosOf || [], e.numerosOv || [], e.numerosOrden || []).join(' ');
-        var pajar = norm([oc, e.empresa, e.solicitante, e.empresaTransportista, e.transportista, e.documento, e.placa].join(' | '));
+        var pajar = norm([oc, e.empresa, e.solicitante, e.empresaTransportista, e.transportista, e.documento, e.placa, e.descripcionDespacho].join(' | '));
         if (pajar.indexOf(q) >= 0) return true;
         var qc = compacto(q);
         return qc.length >= 2 && compacto([oc, e.placa, e.documento].join(' ')).indexOf(qc) >= 0;

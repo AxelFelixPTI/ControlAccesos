@@ -142,6 +142,56 @@ public sealed class Repo_Usuario : RepoHelpers, IRepo_Usuario
             ct: ct);
     }
 
+    // ══ Roles compuestos (D-280) ═════════════════════════════════
+
+    public async Task<Result<List<Dto_Usuario_Rol>>> RolesListarAsync(long idUsuario, CancellationToken ct = default)
+    {
+        try
+        {
+            var l = await _exec.EjecutarLecturaAsync(
+                clave: Conn,
+                funcion: "ERP_USUARIO_ROL_LISTAR_POR_PADRE",
+                bind: p => AddLongReq(p, "HV_ID_Usuario", idUsuario),
+                map: rd => new Dto_Usuario_Rol
+                {
+                    ID_Usuario_Rol = RdLong(rd, "ID_Usuario_Rol"), ID_Catalogo_Rol = RdLong(rd, "ID_Catalogo_Rol"), Rol = RdStr(rd, "Rol"),
+                    ID_Catalogo_Sede = RdLong(rd, "ID_Catalogo_Sede"), Sede = RdStr(rd, "Sede"),
+                },
+                ct: ct);
+            return Result<List<Dto_Usuario_Rol>>.Ok(l);
+        }
+        catch (Exception ex) { return Result<List<Dto_Usuario_Rol>>.Fail(ex.InnerException?.Message ?? ex.Message); }
+    }
+
+    public async Task<ResultSp<long>> RolAgregarAsync(long idUsuario, long idRol, long idSede, long usuarioId, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraConIdAsync(
+            clave: Conn,
+            procedimiento: "ERP_USUARIO_ROL_AGREGAR",
+            columnaId: "HV_ID_Result",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_ID_Usuario", idUsuario);
+                AddLongReq(p, "HV_ID_Catalogo_Rol", idRol);
+                AddLongReq(p, "HV_ID_Catalogo_Sede", idSede);
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+            },
+            ct: ct);
+    }
+
+    public async Task<ResultSp> RolQuitarAsync(long idUsuarioRol, long usuarioId, CancellationToken ct = default)
+    {
+        return await _exec.EjecutarEscrituraAsync(
+            clave: Conn,
+            procedimiento: "ERP_USUARIO_ROL_QUITAR",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_ID_Usuario_Rol", idUsuarioRol);
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+            },
+            ct: ct);
+    }
+
     // ══ Autenticación ════════════════════════════════════════════
 
     public async Task<Result<Dto_Usuario_Credencial?>> AutenticacionPorCorreoAsync(string correo, CancellationToken ct = default)
@@ -313,6 +363,7 @@ public sealed class Repo_Usuario : RepoHelpers, IRepo_Usuario
         ID_Catalogo_Sede = RdLong(rd, "ID_Catalogo_Sede"),
         Codigo_Sede = RdStr(rd, "Codigo_Sede"),
         Sede = RdStr(rd, "Sede"),
+        Directa = RdStrN(rd, "Directa") ?? "Y",
     };
 
     private static Dto_Usuario_Permiso MapUsuarioPermiso(DbDataReader rd) => new()

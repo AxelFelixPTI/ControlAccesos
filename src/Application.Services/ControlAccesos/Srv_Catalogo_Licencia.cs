@@ -51,4 +51,36 @@ public sealed class Srv_Catalogo_Licencia : ISrv_Catalogo_Licencia
             return Result<List<Dto_Catalogo_Universal>>.Fail(ex.Message);
         }
     }
+
+    // ── Roles compuestos (D-280) ──────────────────────────────────
+    public Task<Result<List<Dto_Rol>>> RolesListarAsync(CancellationToken ct = default) => _repo.RolesListarAsync(ct);
+    public Task<Result<List<Dto_Rol_Licencia>>> RolLicenciasListarAsync(long idRol, CancellationToken ct = default) => _repo.RolLicenciasListarAsync(idRol, ct);
+
+    public async Task<Result<long>> RolGuardarAsync(Dto_Rol_Guardar dto, long usuarioId, CancellationToken ct = default)
+    {
+        try
+        {
+            var sp = await _repo.RolGuardarAsync(dto, usuarioId, ct).ConfigureAwait(false);
+            return sp.Ok ? Result<long>.Ok(sp.Data, sp.Mensaje) : Result<long>.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "GUARDAR Rol ERROR");
+            return Result<long>.Fail(ex.Message);
+        }
+    }
+
+    public async Task<Result> RolEliminarAsync(long idRol, long usuarioId, CancellationToken ct = default)
+    {
+        try
+        {
+            var sp = await _repo.RolEliminarAsync(idRol, usuarioId, ct).ConfigureAwait(false);
+            return sp.Ok ? Result.Ok(sp.Mensaje) : Result.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "ELIMINAR Rol ERROR");
+            return Result.Fail(ex.Message);
+        }
+    }
 }

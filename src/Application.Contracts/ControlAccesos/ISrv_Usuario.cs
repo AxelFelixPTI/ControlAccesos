@@ -24,5 +24,10 @@ public interface ISrv_Usuario
     /// Deja al usuario con EXACTAMENTE las licencias deseadas dentro de las «gestionadas» en esa sede:
     /// agrega las que faltan y quita las que sobran. Las licencias fuera de «gestionadas» no se tocan.
     /// </summary>
+    Task<Result<List<Dto_Usuario_Rol>>> RolesListarAsync(long idUsuario, CancellationToken ct = default);
+
+    /// <summary>D-280: deja al usuario con EXACTAMENTE los roles compuestos deseados en esa sede (agrega los que faltan, quita los que sobran).</summary>
+    Task<Result> SincronizarRolesAsync(long idUsuario, long idSede, IReadOnlyCollection<long> deseados, long usuarioId, CancellationToken ct = default);
+
     Task<Result> SincronizarLicenciasAsync(long idUsuario, long idSede, IReadOnlyCollection<long> deseadas, IReadOnlyCollection<long> gestionadas, long usuarioId, CancellationToken ct = default);
 }

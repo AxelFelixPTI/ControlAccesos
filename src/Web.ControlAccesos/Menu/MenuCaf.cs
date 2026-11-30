@@ -16,6 +16,9 @@ public sealed class MenuCaf
     // Quien tiene alguno de estos permisos actúa como Coordinador.
     private static readonly string[] CoordinadorPermisos = { "PER_CAF_SOLICITUD_APROBAR", "PER_CAF_SOLICITUD_VER_TODAS" };
 
+    /// <summary>D-282: grupo de personalización: siempre visible, no cuenta como rol del selector.</summary>
+    private const string GrupoPersonal = "Personalización";
+
     private static readonly EntradaMenu[] Todas =
     {
         new("Mis solicitudes",            "Solicitante",    new[] { "PER_CAF_SOLICITUD_PROPIA", "PER_CAF_PROVEEDOR_SOLICITAR", "PER_CAF_DESPACHO_SOLICITAR" }, true, "Solicitudes", "Index"),
@@ -37,6 +40,10 @@ public sealed class MenuCaf
         new("Documentos de ingreso",      "Coordinador",    new[] { "PER_CAF_DOC_INGRESO_CONSULTAR" }, true, "DocumentosIngreso", "Index", new[] { "PER_CAF_PORTERIA_REGISTRAR" }),
         // D-273: historial de las atenciones de Almacén (listado de entregas pasadas). Licencia «Historial de Almacén».
         new("Historial de Almacén",       "Proveedores",    new[] { "PER_CAF_PROVEEDOR_HIST_ALMACEN" }, true, "HistorialAlmacen", "Index"),
+        // D-281: cupos de atención para Almacén (licencia «Cupos de atención»); el administrador ya los edita en Catálogos → Parámetros.
+        new("Cupos de atención",          "Proveedores",    new[] { "PER_CAF_CUPOS_GESTIONAR" }, true, "Parametros", "Cupos", new[] { "PER_CAF_ADMIN_CATALOGOS" }),
+        // D-282: alias de correo personales (Personalización). Los usa quien escribe «Correos en copia».
+        new("Alias de correo",            "Personalización", new[] { "PER_CAF_SOLICITUD_PROPIA", "PER_CAF_PROVEEDOR_SOLICITAR", "PER_CAF_DESPACHO_SOLICITAR", "PER_CAF_SOLICITUD_APROBAR", "PER_CAF_SOLICITUD_VER_TODAS" }, true, "AliasCorreo", "Index"),
         new("Usuarios y roles",           "Administración", new[] { "PER_CAF_ADMIN_USUARIOS" }, true, "Usuarios", "Index"),
         new("Catálogos",                  "Administración", new[] { "PER_CAF_ADMIN_CATALOGOS", "PER_CAF_CONFIG_SISTEMA" }, true, "Catalogos", "Index"),
         new("Personal",                   "Administración", new[] { "PER_CAF_ADMIN_TRABAJADORES" }, true, "Personal", "Index"),
@@ -56,7 +63,7 @@ public sealed class MenuCaf
         => Todas.Where(e => Visible(usuario, e)
                             && (string.IsNullOrEmpty(rolActivo)
                                 ? e.OcultarSiTiene is null || !usuario.TieneAlgunPermiso(e.OcultarSiTiene)
-                                : e.Grupo == rolActivo))
+                                : e.Grupo == rolActivo || e.Grupo == GrupoPersonal))
             .GroupBy(e => e.Grupo).ToList();
 
     /// <summary>
@@ -64,7 +71,7 @@ public sealed class MenuCaf
     /// solo lo tiene quien puede REGISTRAR en portería; ver el control de accesos (Coordinador) no lo convierte en Vigilancia.
     /// </summary>
     public IReadOnlyList<string> Roles(ClaimsPrincipal usuario)
-        => Todas.Where(e => Visible(usuario, e) && (e.Grupo != "Vigilancia" || usuario.TienePermiso("PER_CAF_PORTERIA_REGISTRAR")))
+        => Todas.Where(e => Visible(usuario, e) && e.Grupo != GrupoPersonal && (e.Grupo != "Vigilancia" || usuario.TienePermiso("PER_CAF_PORTERIA_REGISTRAR")))
                 .Select(e => e.Grupo).Distinct().ToList();
 
     /// <summary>Rol activo válido para este usuario según la cookie, o null (= todos mis roles) si no existe o ya no le corresponde.</summary>

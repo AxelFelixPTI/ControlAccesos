@@ -145,6 +145,36 @@ public sealed class Srv_Usuario : ISrv_Usuario
         }
     }
 
+    public Task<Result<List<Dto_Usuario_Rol>>> RolesListarAsync(long idUsuario, CancellationToken ct = default) => _repo.RolesListarAsync(idUsuario, ct);
+
+    public async Task<Result> SincronizarRolesAsync(long idUsuario, long idSede, IReadOnlyCollection<long> deseados, long usuarioId, CancellationToken ct = default)
+    {
+        if (idUsuario <= 0 || idSede <= 0)
+            return Result.Validation("Datos inválidos.", new List<ResultError> { new("", "Faltan usuario o sede.") });
+        try
+        {
+            var actuales = await _repo.RolesListarAsync(idUsuario, ct).ConfigureAwait(false);
+            if (!actuales.Success) return Result.Fail(actuales.Message);
+            var enSede = actuales.Data!.Where(r => r.ID_Catalogo_Sede == idSede).ToList();
+            foreach (var id in deseados.Where(d => enSede.All(r => r.ID_Catalogo_Rol != d)))
+            {
+                var add = await _repo.RolAgregarAsync(idUsuario, id, idSede, usuarioId, ct).ConfigureAwait(false);
+                if (!add.Ok) return Result.Fail(add.Mensaje, MapeoSp.Codigo(add.Codigo));
+            }
+            foreach (var r in enSede.Where(r => !deseados.Contains(r.ID_Catalogo_Rol)))
+            {
+                var del = await _repo.RolQuitarAsync(r.ID_Usuario_Rol, usuarioId, ct).ConfigureAwait(false);
+                if (!del.Ok) return Result.Fail(del.Mensaje, MapeoSp.Codigo(del.Codigo));
+            }
+            return Result.Ok("Roles actualizados.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "SINCRONIZAR roles Usuario ID={ID} ERROR", idUsuario);
+            return Result.Fail(ex.Message);
+        }
+    }
+
     public async Task<Result> SincronizarLicenciasAsync(long idUsuario, long idSede, IReadOnlyCollection<long> deseadas, IReadOnlyCollection<long> gestionadas, long usuarioId, CancellationToken ct = default)
     {
         if (idUsuario <= 0 || idSede <= 0)
@@ -153,7 +183,8 @@ public sealed class Srv_Usuario : ISrv_Usuario
         {
             var actuales = await _repo.LicenciasListarAsync(idUsuario, ct).ConfigureAwait(false);
             if (!actuales.Success) return Result.Fail(actuales.Message);
-            var enSede = actuales.Data!.Where(l => l.ID_Catalogo_Sede == idSede && gestionadas.Contains(l.ID_Catalogo_Licencia)).ToList();
+            // D-280: solo las sueltas (Directa = Y); las que vienen de un rol las gobierna el rol
+            var enSede = actuales.Data!.Where(l => l.ID_Catalogo_Sede == idSede && l.Directa == "Y" && gestionadas.Contains(l.ID_Catalogo_Licencia)).ToList();
 
             // Primero se agregan las nuevas (así el usuario nunca queda sin licencia a mitad del cambio), luego se quitan las que sobran.
             foreach (var id in deseadas.Where(d => gestionadas.Contains(d) && enSede.All(l => l.ID_Catalogo_Licencia != d)))

@@ -51,6 +51,10 @@ public interface IRepo_Solicitud
     Task<ResultSp> DespachoDatosGuardarAsync(long solicitudId, Dto_Despacho_Datos dto, long usuarioId, CancellationToken ct = default);   // D-276
     Task<ResultSp> TransporteRucGuardarAsync(long solicitudId, string? ruc, long usuarioId, CancellationToken ct = default);   // D-279 (proveedor)
     Task<Result<List<Dto_Empresa_Transporte>>> EmpresasTransporteBuscarAsync(string texto, CancellationToken ct = default);
+    // D-282: alias de correo personales
+    Task<Result<List<Dto_Correo_Alias>>> CorreoAliasListarAsync(long usuarioId, CancellationToken ct = default);
+    Task<ResultSp> CorreoAliasGuardarAsync(long usuarioId, long id, string? nombre, string? correos, CancellationToken ct = default);
+    Task<ResultSp> CorreoAliasEliminarAsync(long usuarioId, long id, CancellationToken ct = default);
     Task<Result<List<Dto_Despacho_Config>>> DespachoConfigListarAsync(CancellationToken ct = default);
     Task<ResultSp> DespachoConfigGuardarAsync(long empresaId, string transportes, string predeterminado, long usuarioId, CancellationToken ct = default);
 }

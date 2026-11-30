@@ -175,3 +175,12 @@ Falta: pantalla de transporte por empresa y de parámetros de modo, correos, man
 
 ## Despacho: ajustes D-279 (2026-11-29)
 Vista Día por defecto; «Atención culminada»; filtros rápidos fijos por rol (`pintarRapido` en proveedores.js, CSS `.pv-rapido`); catálogo `CAF_Empresa_Transporte` + `EmpresasTransporte?q=`; sin OF; contacto retráctil; bloqueo sin ingreso vehicular vía `permiteSinIngreso`. Ver D-279 y P-184/P-185.
+
+## Roles compuestos (D-280, 2026-11-29)
+`Catalogo_Rol`/`Rol_Licencia`/`Usuario_Rol` + `Usuario_Licencia.Directa`; los SP de permisos no cambian (se materializan licencias). Pantalla: Usuarios → «Roles…». Siguen B (cupos para Almacén) y C (alias de correo).
+
+## Cupos para Almacén (D-281, 2026-11-29)
+`LIC_CAF_CUPOS`/`PER_CAF_CUPOS_GESTIONAR`; `ParametrosController.PuedeClave` por clave; vista `Parametros/Cupos` (reusa parametros.js). Falta C (alias de correo).
+
+## Alias de correo (D-282, 2026-11-29)
+`CAF_Correo_Alias` + `ERP_CAF_CORREO_ALIAS_*`; `AliasCorreoController` (Listar/Guardar/Eliminar), pantalla `js/personalizacion/alias.js`; `chipsCorreo` (comun.js, ahora exportado como `SOL.chipsCorreo`) ofrece los alias del usuario y expande al elegir. Menú «Personalización». Ver D-282, P-186.

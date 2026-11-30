@@ -1022,3 +1022,30 @@ En el proveedor el «responsable» es el contacto de la empresa proveedora (`Con
 - **Contacto del responsable:** sección retráctil y opcional en proveedor y despacho; si se registra, nombre y al menos un teléfono (`ERP_CAF_FN_CONTACTO_VALIDAR`).
 - **Confirmar disponibilidad:** «Sin ingreso vehicular» queda bloqueado cuando `*_PERMITE_SIN_INGRESO_VEHICULAR` ≠ Y para ese tipo (despacho: N por defecto); el administrador lo habilita en Parámetros.
 - SQL: `48_ALTER_DESPACHO_AJUSTES.sql`, `SP_CAF_SOLICITUD_EMPRESA_TRANSPORTE_ALL.sql`; validación del parámetro del servicio en `ERP_CAF_PARAMETRO_GUARDAR`.
+
+## D-280 · Roles compuestos de licencias (2026-11-29)
+- **Concepto:** un *rol* es un conjunto de licencias que el administrador crea y edita (p. ej. «Rol Solicitante» = Solicitante + Solicitante de proveedores + Solicitante de despachos). Las licencias siguen existiendo y se pueden dar sueltas.
+- **Diseño:** los SP que validan permisos siguen leyendo `Usuario_Licencia` (no se tocaron). Asignar un rol **materializa** sus licencias en `Usuario_Licencia`; la columna `Directa` (Y = concedida suelta, N = solo viene de roles) permite reconciliar. `ERP_USUARIO_LICENCIAS_SINCRONIZAR` es la única rutina que crea/retira licencias por rol.
+- **Reglas:** quitar un rol conserva las licencias sueltas y las que otro rol del usuario también da; cambiar un rol actualiza a todos sus usuarios; no se puede dejar el sistema sin administrador (ni quitando el rol ni editándolo); un rol asignado no se elimina (409); nombre único sin distinguir mayúsculas.
+- **Tablas:** `Catalogo_Rol`, `Rol_Licencia`, `Usuario_Rol` (script 49). **SP:** `SP_GOVERNANCE_ROL_ALL.sql` (listar, licencias del rol, guardar, eliminar, asignar/quitar a usuario, listar por usuario); `ERP_USUARIO_LICENCIA_AGREGAR/QUITAR/LISTAR_POR_PADRE` ajustados (LISTAR devuelve `Directa`; DROP previo por el cambio de columnas).
+- **Pantalla:** en «Usuarios y roles», botón «Roles…» (crear/editar/eliminar con buscador de licencias) y en la ventana del usuario dos bloques: «Roles (conjuntos de licencias)» y «Licencias sueltas» (las que da un rol marcado salen marcadas y bloqueadas con la etiqueta «por rol»). Mismo permiso que usuarios (`PER_CAF_ADMIN_USUARIOS`).
+- **Pendiente de las siguientes entregas:** B (permiso para que Almacén gestione cupos por empresa) y C (alias de correo personales).
+
+## D-281 · Licencia «Cupos de atención» para Almacén (2026-11-29)
+- Permiso `PER_CAF_CUPOS_GESTIONAR` + licencia `LIC_CAF_CUPOS` (script 50). **No se asigna a nadie**: se da desde Usuarios y roles, suelta o dentro de un rol (D-280). Almacén no la recibe por defecto.
+- Alcance: solo los cupos — `ATENCIONES_SIMULTANEAS_EMPRESA` (general), `CUPO_EMPRESA:<código>` (por empresa) y `ATENCIONES_SIMULTANEAS_ALMACENERO`. Los demás parámetros (capacidad de la esclusa, horas de corte, etc.) siguen con Administración / licencia de Configuración.
+- Pantalla propia «Cupos de atención» (grupo Proveedores del menú, `Parametros/Cupos`) que reutiliza la tabla y el editor de Parámetros; `ParametrosController.PuedeClave` filtra por clave según el permiso, de modo que quien solo tiene cupos no ve ni edita nada más aunque llame a los endpoints. Al administrador no se le duplica la entrada de menú (ya los edita en Catálogos → Parámetros).
+- Mecanismo reutilizable: otra «configuración asignable» = un permiso + un conjunto de claves en `PuedeClave`.
+
+## D-282 · Alias de correo personales (2026-11-29)
+- **Qué es:** una lista de correos con un nombre («Correos_Ventas»), propia de cada usuario (nadie más la ve ni la edita). Tabla `CAF_Correo_Alias` (correos en un texto separado por «;», hasta 100); SP `ERP_CAF_CORREO_ALIAS_LISTAR/GUARDAR/ELIMINAR` filtran siempre por el usuario de la sesión.
+- **Reglas:** nombre de 2 a 40 caracteres (letras, números, espacio, `-`, `_`, `.`), único por usuario sin distinguir mayúsculas (409); correos válidos, en minúsculas y sin repetidos; al menos 1 y hasta 100.
+- **Uso:** en cualquier campo «Correos en copia» (y los demás con el mismo selector de correos) se escribe parte del nombre y el alias aparece primero con 👥; al elegirlo se agregan todos sus correos como etiquetas, que se pueden quitar una a una. **Se expande al elegirlo**: la solicitud guarda los correos individuales, no una referencia; si el alias cambia después, las solicitudes ya creadas no cambian. (Elegido por simplicidad: no toca los SP de solicitudes ni el envío de correos.)
+- **Pantalla:** menú «Personalización → Alias de correo» (siempre visible aunque haya un rol activo; no cuenta como rol del selector). Acceso: quien puede solicitar o coordinar (mismos permisos del selector de correos).
+- Archivos: `51_ALTER_CORREO_ALIAS.sql`, `SP_CAF_CORREO_ALIAS_ALL.sql`, `PRUEBAS_FASE1_CORREO_ALIAS.sql` (18 comprobaciones).
+
+## D-283 · Demo integral V2 con despachos (2026-11-29)
+- `DATOS_DEMO_INTEGRAL_V2.sql` = el demo integral V1.0 completo + **27 despachos** (DS01-DS27, 96 solicitudes en total): pasadas (salió conforme con 1 y 2 empresas, con observación, sin OF, ingreso denegado, no se presentó, cierre forzado, rechazada, cancelada), de hoy (programado, en espera, ingreso denegado, pendiente, observada, 2 empresas) y programadas. Transporte por aplicación, propio del cliente y contratado (empresas de transporte `20999000001` a `20999000003`), con y sin OF, con OV y orden.
+- Da a los usuarios demo las licencias de despachos (solicitante, coordinador + dashboard, vigilancia, almacén). Los despachos se cargan **antes** que los proveedores porque comparten la exclusa; el cierre forzado se cierra en el acto. La única entrega «En atención» sigue siendo PM13.
+- Un despacho no tiene ingreso «con desviación»: sus ítems de ingreso (identidad y placa) son críticos y obligan a denegar; por eso no hay «en espera con desviación» como en proveedores.
+- `LIMPIAR_DEMO_INTEGRAL_V2.sql` borra el demo V1.0 y el V2 (mismos DNI `7600NNNN`) y además las empresas de transporte del demo. No corra V1.0 y V2 juntos.

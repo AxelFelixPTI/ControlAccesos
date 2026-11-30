@@ -13,18 +13,29 @@ using Web.ControlAccesos.Seguridad;
 
 namespace Web.ControlAccesos.Controllers;
 
-[Authorize, ExigirPermiso(ParametrosController.Permiso, ParametrosController.PermisoConfig)]
+[Authorize, ExigirPermiso(ParametrosController.Permiso, ParametrosController.PermisoConfig, ParametrosController.PermisoCupos)]
 public sealed class ParametrosController : Controller
 {
     /// <summary>Permiso que protege la pantalla. Separable de Catálogos cuando exista la licencia propia.</summary>
     public const string Permiso = CatalogosController.Permiso;
     /// <summary>D-258: licencia de configuración; solo ve y edita los parámetros de ClavesConfig.</summary>
     public const string PermisoConfig = CatalogosController.PermisoConfig;
+    /// <summary>D-281: licencia «Cupos de atención» (Almacén): solo ve y edita los cupos.</summary>
+    public const string PermisoCupos = "PER_CAF_CUPOS_GESTIONAR";
+    private static bool EsClaveCupo(string? clave)
+        => clave is "ATENCIONES_SIMULTANEAS_EMPRESA" or "ATENCIONES_SIMULTANEAS_ALMACENERO" || (clave?.StartsWith("CUPO_EMPRESA:", StringComparison.Ordinal) ?? false);
     private static readonly HashSet<string> ClavesConfig = new()
     {
         "EXCLUSA_CAPACIDAD", "INCIDENCIA_POST_SALIDA", "PLACA_OBLIGATORIA", "SOLICITUD_HORAS_ANTICIPACION_APROBAR", "PROVEEDOR_HORA_CORTE"
     };
-    private bool PuedeClave(string? clave) => User.TienePermiso(Permiso) || ClavesConfig.Contains(clave ?? string.Empty);
+    private bool PuedeClave(string? clave)
+        => User.TienePermiso(Permiso)
+           || (User.TienePermiso(PermisoConfig) && ClavesConfig.Contains(clave ?? string.Empty))
+           || (User.TienePermiso(PermisoCupos) && EsClaveCupo(clave));
+
+    /// <summary>D-281: pantalla de cupos para quien tiene la licencia «Cupos de atención» (y para el administrador).</summary>
+    [HttpGet]
+    public IActionResult Cupos() => View();
 
     private readonly ISrv_Parametro _param;
     private readonly ISrv_Solicitud _sol;

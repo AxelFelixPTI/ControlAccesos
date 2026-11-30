@@ -36,6 +36,8 @@ public sealed class Dto_Usuario_Licencia
     public long ID_Catalogo_Sede { get; set; }
     public string Codigo_Sede { get; set; } = string.Empty;
     public string Sede { get; set; } = string.Empty;
+    /// <summary>Y = concedida suelta; N = solo viene de un rol (D-280).</summary>
+    public string Directa { get; set; } = "Y";
 }
 
 public sealed class Dto_Usuario_Permiso

@@ -4,8 +4,9 @@
     var raiz = document.getElementById('caf-usuarios');
     if (!raiz) return;
     var el = CAF.el;
-    var url = { listar: raiz.dataset.urlListar, opciones: raiz.dataset.urlOpciones, guardar: raiz.dataset.urlGuardar, enlace: raiz.dataset.urlEnlace };
-    var filas = [], op = { tiposDoc: [], roles: [], personal: [] }, seleccionado = null;
+    var url = { listar: raiz.dataset.urlListar, opciones: raiz.dataset.urlOpciones, guardar: raiz.dataset.urlGuardar, enlace: raiz.dataset.urlEnlace,
+        asignaciones: raiz.dataset.urlAsignaciones, roles: raiz.dataset.urlRoles, rolDetalle: raiz.dataset.urlRolDetalle, rolGuardar: raiz.dataset.urlRolGuardar, rolEliminar: raiz.dataset.urlRolEliminar };
+    var filas = [], op = { tiposDoc: [], roles: [], personal: [], rolesCompuestos: [] }, seleccionado = null;
     var cuerpo = document.getElementById('u-filas'), buscar = document.getElementById('u-buscar'), selRol = document.getElementById('u-rol');
 
     function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -42,7 +43,15 @@
         });
     }
 
-    function abrir(u) { seleccionado = null; formulario(u); }
+    // D-280: antes de abrir se consulta qué roles y licencias sueltas tiene hoy el usuario en la sede
+    function abrir(u) {
+        seleccionado = null;
+        if (!u) { formulario(null, { roles: [], directas: [] }); return; }
+        CAF.pedir(url.asignaciones + '?id=' + u.id).then(function (r) {
+            if (!r.success) { CAF.aviso(r.message || 'No se pudieron cargar los roles del usuario.', 'warn'); return; }
+            formulario(u, r.data);
+        });
+    }
 
     function campo(etiqueta, control, ayuda) {
         var h = [el('span', { class: 'field-l', text: etiqueta }), control];
@@ -51,7 +60,7 @@
     }
     function texto(valor, max, ph) { var i = el('input', { type: 'text', maxlength: String(max), autocomplete: 'off', placeholder: ph || '' }); i.value = valor || ''; return i; }
 
-    function formulario(u) {
+    function formulario(u, asig) {
         var esNuevo = !u;
         var trabajadores = op.personal.filter(function (t) { return (t.activo && !t.tieneUsuario) || (u && u.personalId === t.id); });
         var selTrab = el('select', {}, [el('option', { value: '', text: 'Sin vínculo (usuario externo)' })].concat(trabajadores.map(function (t) { return el('option', { value: String(t.id), text: t.texto }); })));
@@ -69,7 +78,16 @@
         function alternar() { var v = !!selTrab.value; externo.hidden = v; vinculado.hidden = !v; }
         selTrab.addEventListener('change', alternar); alternar();
 
-        var checks = {}, roles = el('fieldset', { class: 'roles' }, [el('legend', { text: 'Roles en la sede VES *' })]);
+        var checks = {}, directo = {}, notas = {}, rolChecks = {};
+        // D-280: roles compuestos (conjuntos de licencias que arma el administrador)
+        var rolesComp = el('fieldset', { class: 'roles' }, [el('legend', { text: 'Roles (conjuntos de licencias)' })]);
+        if (!op.rolesCompuestos.length) rolesComp.appendChild(el('p', { class: 'small muted', text: 'Aún no hay roles creados. Use el botón «Roles…» para armar uno.' }));
+        op.rolesCompuestos.forEach(function (r) {
+            var c = el('input', { type: 'checkbox' }); c.checked = asig.roles.indexOf(r.id) >= 0; rolChecks[r.id] = c;
+            c.addEventListener('change', refrescar);
+            rolesComp.appendChild(el('label', { class: 'chk' }, [c, el('span', {}, [el('b', { text: r.nombre }), el('span', { class: 'small muted', text: ' · ' + (r.descripcion || (r.licenciaIds.length + ' licencias')) })])]));
+        });
+        var roles = el('fieldset', { class: 'roles' }, [el('legend', { text: 'Licencias sueltas en la sede VES' })]);
         // Buscador de licencias: filtra por nombre o descripción sin distinguir mayúsculas ni tildes; las marcadas siguen visibles
         var buscar = el('input', { type: 'search', class: 'roles-buscar', placeholder: 'Buscar licencia (ej. despachos, almacén, vigilancia)…', 'aria-label': 'Buscar licencia' });
         var sinRes = el('p', { class: 'small muted', text: 'Ninguna licencia coincide con la búsqueda.' }); sinRes.hidden = true;
@@ -77,12 +95,24 @@
         function norm(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
         roles.appendChild(buscar);
         op.roles.forEach(function (r) {
-            var c = el('input', { type: 'checkbox' }); c.checked = !!(u && u.roles.indexOf(r.codigo) >= 0); checks[r.id] = c;
-            var fila = el('label', { class: 'chk' }, [c, el('span', {}, [el('b', { text: r.nombre }), el('span', { class: 'small muted', text: ' · ' + r.descripcion })])]);
+            var c = el('input', { type: 'checkbox' }); directo[r.id] = asig.directas.indexOf(r.id) >= 0; c.checked = directo[r.id]; checks[r.id] = c;
+            var nota = el('span', { class: 'chip c-line', text: 'por rol' }); nota.hidden = true; notas[r.id] = nota;
+            c.addEventListener('change', function () { directo[r.id] = c.checked; refrescar(); });
+            var fila = el('label', { class: 'chk' }, [c, el('span', {}, [el('b', { text: r.nombre }), el('span', { class: 'small muted', text: ' · ' + r.descripcion + ' ' }), nota])]);
             filas.push({ fila: fila, texto: norm(r.nombre + ' ' + r.descripcion), chk: c });
             roles.appendChild(fila);
         });
         roles.appendChild(sinRes);
+        // Una licencia que ya concede un rol marcado se muestra marcada y bloqueada (la gobierna el rol); si además se dio suelta, se puede desmarcar.
+        function refrescar() {
+            var porRol = {};
+            op.rolesCompuestos.forEach(function (r) { if (rolChecks[r.id] && rolChecks[r.id].checked) r.licenciaIds.forEach(function (i) { porRol[i] = true; }); });
+            Object.keys(checks).forEach(function (k) {
+                var c = checks[k], en = !!porRol[k];
+                c.disabled = en && !directo[k]; c.checked = !!directo[k] || en; notas[k].hidden = !en;
+            });
+        }
+        refrescar();
         function filtrar() {
             var q = norm(buscar.value).trim(), hay = false;
             filas.forEach(function (f) { var ver = !q || f.texto.indexOf(q) >= 0 || f.chk.checked; f.fila.hidden = !ver; if (ver) hay = true; });
@@ -96,13 +126,14 @@
         function guardarCambios(cerrar) {
             if (enCurso) return;
             error.textContent = '';
-            var ids = Object.keys(checks).filter(function (k) { return checks[k].checked; }).map(Number);
+            var ids = Object.keys(directo).filter(function (k) { return directo[k]; }).map(Number);
+            var idsRoles = Object.keys(rolChecks).filter(function (k) { return rolChecks[k].checked; }).map(Number);
             enCurso = true;
             CAF.pedir(url.guardar, {
                 method: 'POST', body: {
                     id: u ? u.id : 0, personalId: selTrab.value ? Number(selTrab.value) : null, apellidoPaterno: apPat.value, apellidoMaterno: apMat.value,
                     nombres: nombres.value, tipoDocId: Number(tipoDoc.value) || 0, doc: doc.value, correo: correo.value, empresaExterna: empresa.value,
-                    roles: ids, activo: activo.checked
+                    roles: ids, rolesCompuestos: idsRoles, activo: activo.checked
                 }
             }).then(function (r) {
                 enCurso = false;
@@ -120,7 +151,7 @@
 
         var partes = [
             campo('Personal vinculado', selTrab, 'Los vigilantes de empresa contratista no se vinculan.'),
-            vinculado, externo, roles,
+            vinculado, externo, rolesComp, roles,
             el('label', { class: 'chk' }, [activo, 'Usuario activo']),
             esNuevo ? el('p', { class: 'small muted', text: 'Al crearlo se genera un enlace para que el usuario defina su contraseña. Usted se lo entrega.' }) : null,
             error
@@ -166,6 +197,70 @@
     }
     function recargarTodo() { return recargarOpciones().then(cargar); }
 
+    // ── D-280: administración de roles compuestos ─────────────────────
+    function listaRoles() {
+        CAF.pedir(url.roles).then(function (r) {
+            if (!r.success) { CAF.aviso(r.message || 'No se pudieron cargar los roles.', 'warn'); return; }
+            var mR = null, cerrarR = function () { if (mR) mR.cerrar(); };
+            var cuerpoR = el('div', { class: 'stack' }, [
+                el('p', { class: 'small muted', text: 'Un rol es un conjunto de licencias. Al asignárselo a un usuario recibe todas; si cambia el rol, cambian quienes lo tienen.' }),
+                el('div', {}, [el('button', { type: 'button', class: 'btn btn-primary btn-sm', text: '+ Nuevo rol', onclick: function () { cerrarR(); editarRol(null); } })])
+            ]);
+            if (!r.data.length) cuerpoR.appendChild(el('p', { class: 'vacio', text: 'Todavía no hay roles.' }));
+            r.data.forEach(function (x) {
+                cuerpoR.appendChild(el('div', { class: 'card-sub' }, [
+                    el('div', {}, [el('b', { text: x.nombre }), x.activo ? null : el('span', { class: 'chip c-can', text: 'Inactivo' }), el('span', { class: 'small muted', text: '  ·  ' + x.nUsuarios + (x.nUsuarios === 1 ? ' usuario' : ' usuarios') })]),
+                    el('div', { class: 'small muted', text: x.licencias || 'Sin licencias' }),
+                    el('div', {}, [
+                        el('button', { type: 'button', class: 'btn btn-sm', text: 'Editar', onclick: function () { cerrarR(); editarRol(x); } }), ' ',
+                        el('button', { type: 'button', class: 'btn btn-sm', text: 'Eliminar', onclick: function () {
+                            if (!window.confirm('¿Eliminar el rol «' + x.nombre + '»?')) return;
+                            CAF.pedir(url.rolEliminar, { method: 'POST', body: { id: x.id } }).then(function (z) {
+                                CAF.aviso(z.message || (z.success ? 'Rol eliminado.' : 'No se pudo eliminar.'), z.success ? undefined : 'warn');
+                                if (z.success) { cerrarR(); recargarOpciones().then(listaRoles); }
+                            });
+                        } })
+                    ])
+                ]));
+            });
+            mR = CAF.modal('Roles', cuerpoR, [{ texto: 'Cerrar', onclick: function (cerrar) { cerrar(); } }], 'ancho');
+        });
+    }
+
+    function editarRol(x) {
+        CAF.pedir(url.rolDetalle + '?id=' + (x ? x.id : 0)).then(function (r) {
+            if (!r.success) { CAF.aviso(r.message || 'No se pudieron cargar las licencias.', 'warn'); return; }
+            var nombre = texto(x && x.nombre, 100, 'Rol Solicitante'), desc = texto(x && x.descripcion, 300, 'Qué agrupa este rol');
+            var activoR = el('input', { type: 'checkbox' }); activoR.checked = x ? x.activo : true;
+            var buscarR = el('input', { type: 'search', class: 'roles-buscar', placeholder: 'Buscar licencia…', 'aria-label': 'Buscar licencia' });
+            var cks = [], err = el('p', { class: 'field-e' });
+            var caja = el('fieldset', { class: 'roles' }, [el('legend', { text: 'Licencias que incluye *' }), buscarR]);
+            r.data.forEach(function (l) {
+                var c = el('input', { type: 'checkbox' }); c.checked = l.incluida;
+                var fila = el('label', { class: 'chk' }, [c, el('span', {}, [el('b', { text: l.nombre }), el('span', { class: 'small muted', text: ' · ' + l.descripcion })])]);
+                cks.push({ id: l.id, c: c, fila: fila, t: norm(l.nombre + ' ' + l.descripcion) }); caja.appendChild(fila);
+            });
+            buscarR.addEventListener('input', function () { var q = norm(buscarR.value).trim(); cks.forEach(function (k) { k.fila.hidden = !!q && k.t.indexOf(q) < 0 && !k.c.checked; }); });
+            var enCursoR = false;
+            CAF.modal(x ? 'Editar rol' : 'Nuevo rol', el('div', { class: 'stack' }, [campo('Nombre *', nombre), campo('Descripción', desc), caja, el('label', { class: 'chk' }, [activoR, 'Rol activo']), err]), [
+                { texto: 'Cancelar', onclick: function (cerrar) { cerrar(); listaRoles(); } },
+                { texto: 'Guardar rol', tipo: 'primary', onclick: function (cerrar) {
+                    if (enCursoR) return; err.textContent = '';
+                    var ids = cks.filter(function (k) { return k.c.checked; }).map(function (k) { return k.id; });
+                    if (!nombre.value.trim()) { err.textContent = 'Escriba el nombre del rol.'; return; }
+                    if (!ids.length) { err.textContent = 'Marque al menos una licencia.'; return; }
+                    enCursoR = true;
+                    CAF.pedir(url.rolGuardar, { method: 'POST', body: { id: x ? x.id : 0, nombre: nombre.value, descripcion: desc.value, activo: activoR.checked, licencias: ids } }).then(function (z) {
+                        enCursoR = false;
+                        if (!z.success) { err.textContent = z.message || 'No se pudo guardar el rol.'; return; }
+                        CAF.aviso(z.message || 'Rol guardado.'); cerrar(); recargarOpciones().then(function () { cargar(); listaRoles(); });
+                    });
+                } }
+            ], 'ancho');
+        });
+    }
+
+    document.getElementById('u-roles').addEventListener('click', listaRoles);
     document.getElementById('u-nuevo').addEventListener('click', function () { abrir(null); });
     buscar.addEventListener('input', pintar);
     selRol.addEventListener('change', pintar);

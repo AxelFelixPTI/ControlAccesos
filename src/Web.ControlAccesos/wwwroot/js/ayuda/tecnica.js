@@ -25,6 +25,82 @@ window.CAF_AYUDA_TEC = {
    "Usuario"
   ]
  },
+ "AliasCorreo": {
+  "servicios": [
+   "Srv_Solicitud"
+  ],
+  "sps": [
+   "ERP_CAF_CORREO_ALIAS_ELIMINAR",
+   "ERP_CAF_CORREO_ALIAS_GUARDAR",
+   "ERP_CAF_CORREO_ALIAS_LISTAR",
+   "ERP_CAF_DESPACHO_CONFIG_GUARDAR",
+   "ERP_CAF_DESPACHO_CONFIG_LISTAR",
+   "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR",
+   "ERP_CAF_SOLICITUD_BANDEJA_LISTAR",
+   "ERP_CAF_SOLICITUD_CANCELAR",
+   "ERP_CAF_SOLICITUD_CONTADORES",
+   "ERP_CAF_SOLICITUD_CORREOS_SUGERIR",
+   "ERP_CAF_SOLICITUD_CREAR",
+   "ERP_CAF_SOLICITUD_CREAR_CONTRATISTA",
+   "ERP_CAF_SOLICITUD_CREAR_DESPACHO",
+   "ERP_CAF_SOLICITUD_CREAR_PROVEEDOR",
+   "ERP_CAF_SOLICITUD_DESPACHO_DATOS_GUARDAR",
+   "ERP_CAF_SOLICITUD_DETALLE",
+   "ERP_CAF_SOLICITUD_DIAS",
+   "ERP_CAF_SOLICITUD_DIAS_EXTENDER",
+   "ERP_CAF_SOLICITUD_EDITAR_DATOS",
+   "ERP_CAF_SOLICITUD_EMPRESAS_ASIGNAR",
+   "ERP_CAF_SOLICITUD_EMPRESAS_BUSCAR",
+   "ERP_CAF_SOLICITUD_HISTORIAL_LISTAR",
+   "ERP_CAF_SOLICITUD_MIS_LISTAR",
+   "ERP_CAF_SOLICITUD_PASOS_LISTAR",
+   "ERP_CAF_SOLICITUD_PERSONAS_LISTAR",
+   "ERP_CAF_SOLICITUD_PROVEEDOR_DATOS_GUARDAR",
+   "ERP_CAF_SOLICITUD_REABRIR",
+   "ERP_CAF_SOLICITUD_SEDES_OPCIONES",
+   "ERP_CAF_SOLICITUD_TIPOS_OPCIONES",
+   "ERP_CAF_SOLICITUD_TRANSPORTE_RUC_GUARDAR",
+   "ERP_CAF_SOLICITUD_TRANSPORTISTAS",
+   "ERP_CAF_SOLICITUD_VENCER",
+   "ERP_CAF_SOLICITUD_VENCIMIENTO_SIMULAR",
+   "ERP_CAF_SOLICITUD_VERSION_LISTAR"
+  ],
+  "tablas": [
+   "CAF_Correo_Alias",
+   "CAF_Correo_Pendiente",
+   "CAF_Despacho_Config_Empresa",
+   "CAF_Empresa_Transporte",
+   "CAF_Evento",
+   "CAF_Exclusa",
+   "CAF_Parametro",
+   "CAF_Persona_Externa",
+   "CAF_Solicitud",
+   "CAF_Solicitud_Copia_Correo",
+   "CAF_Solicitud_Decision",
+   "CAF_Solicitud_Dia",
+   "CAF_Solicitud_Empresa",
+   "CAF_Solicitud_Operacion",
+   "CAF_Solicitud_Operacion_Evento",
+   "CAF_Solicitud_Persona",
+   "CAF_Solicitud_Transportista",
+   "CAF_Solicitud_Version",
+   "CAF_Solicitud_Zona",
+   "Catalogo_Area",
+   "Catalogo_Empresa_Grupo",
+   "Catalogo_Licencia",
+   "Catalogo_Motivo_Visita",
+   "Catalogo_Permiso",
+   "Catalogo_Sede",
+   "Catalogo_Tipo_Acceso",
+   "Catalogo_Tipo_Documento",
+   "Catalogo_Zona_Acceso",
+   "Licencia",
+   "Licencia_Conducir",
+   "Licencia_Permiso",
+   "Personal",
+   "Usuario"
+  ]
+ },
  "AlmacenEmpresa": {
   "servicios": [
    "Srv_Almacen_Empresa",
@@ -89,6 +165,9 @@ window.CAF_AYUDA_TEC = {
    "Srv_Solicitud_Persona"
   ],
   "sps": [
+   "ERP_CAF_CORREO_ALIAS_ELIMINAR",
+   "ERP_CAF_CORREO_ALIAS_GUARDAR",
+   "ERP_CAF_CORREO_ALIAS_LISTAR",
    "ERP_CAF_DESPACHO_CONFIG_GUARDAR",
    "ERP_CAF_DESPACHO_CONFIG_LISTAR",
    "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR",
@@ -134,6 +213,7 @@ window.CAF_AYUDA_TEC = {
    "ERP_CAF_SOLICITUD_VERSION_LISTAR"
   ],
   "tablas": [
+   "CAF_Correo_Alias",
    "CAF_Correo_Pendiente",
    "CAF_Despacho_Config_Empresa",
    "CAF_Empresa_Transporte",
@@ -174,6 +254,9 @@ window.CAF_AYUDA_TEC = {
    "Srv_Solicitud"
   ],
   "sps": [
+   "ERP_CAF_CORREO_ALIAS_ELIMINAR",
+   "ERP_CAF_CORREO_ALIAS_GUARDAR",
+   "ERP_CAF_CORREO_ALIAS_LISTAR",
    "ERP_CAF_CORREO_ENCOLAR",
    "ERP_CAF_CORREO_LISTAR",
    "ERP_CAF_CORREO_MARCAR_ENVIADO",
@@ -217,6 +300,7 @@ window.CAF_AYUDA_TEC = {
    "ERP_CAF_SOLICITUD_VERSION_LISTAR"
   ],
   "tablas": [
+   "CAF_Correo_Alias",
    "CAF_Correo_Pendiente",
    "CAF_Despacho_Config_Empresa",
    "CAF_Empresa_Transporte",
@@ -449,6 +533,9 @@ window.CAF_AYUDA_TEC = {
    "Srv_Solicitud"
   ],
   "sps": [
+   "ERP_CAF_CORREO_ALIAS_ELIMINAR",
+   "ERP_CAF_CORREO_ALIAS_GUARDAR",
+   "ERP_CAF_CORREO_ALIAS_LISTAR",
    "ERP_CAF_DESPACHO_CONFIG_GUARDAR",
    "ERP_CAF_DESPACHO_CONFIG_LISTAR",
    "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR",
@@ -484,6 +571,7 @@ window.CAF_AYUDA_TEC = {
    "ERP_CAF_SOLICITUD_VERSION_LISTAR"
   ],
   "tablas": [
+   "CAF_Correo_Alias",
    "CAF_Correo_Pendiente",
    "CAF_Despacho_Config_Empresa",
    "CAF_Empresa_Transporte",
@@ -541,6 +629,9 @@ window.CAF_AYUDA_TEC = {
   ],
   "sps": [
    "ERP_CAF_ATENCION_LISTAR",
+   "ERP_CAF_CORREO_ALIAS_ELIMINAR",
+   "ERP_CAF_CORREO_ALIAS_GUARDAR",
+   "ERP_CAF_CORREO_ALIAS_LISTAR",
    "ERP_CAF_DESPACHO_CONFIG_GUARDAR",
    "ERP_CAF_DESPACHO_CONFIG_LISTAR",
    "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR",
@@ -620,6 +711,7 @@ window.CAF_AYUDA_TEC = {
    "ERP_CAF_SOLICITUD_VERSION_LISTAR"
   ],
   "tablas": [
+   "CAF_Correo_Alias",
    "CAF_Correo_Pendiente",
    "CAF_Despacho_Config_Empresa",
    "CAF_Desviacion",
@@ -708,6 +800,9 @@ window.CAF_AYUDA_TEC = {
    "Srv_Solicitud_Persona"
   ],
   "sps": [
+   "ERP_CAF_CORREO_ALIAS_ELIMINAR",
+   "ERP_CAF_CORREO_ALIAS_GUARDAR",
+   "ERP_CAF_CORREO_ALIAS_LISTAR",
    "ERP_CAF_DESPACHO_CONFIG_GUARDAR",
    "ERP_CAF_DESPACHO_CONFIG_LISTAR",
    "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR",
@@ -761,6 +856,7 @@ window.CAF_AYUDA_TEC = {
    "ERP_CAF_TIPO_ACCESO_PREPARAR"
   ],
   "tablas": [
+   "CAF_Correo_Alias",
    "CAF_Correo_Pendiente",
    "CAF_Despacho_Config_Empresa",
    "CAF_Empresa_Transporte",
