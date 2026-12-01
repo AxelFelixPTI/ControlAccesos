@@ -9,7 +9,7 @@ public sealed class OpcionesCorreo
 {
     public const string Seccion = "Correo";
 
-    /// <summary>"Simulado" (por defecto) o "Smtp".</summary>
+    /// <summary>"Simulado" (por defecto), "Smtp" o "Resend" (API HTTP de Resend, D-285; sirve donde el SMTP está bloqueado, como Render gratis).</summary>
     public string Modo { get; set; } = "Simulado";
 
     public string Host { get; set; } = string.Empty;
@@ -17,6 +17,12 @@ public sealed class OpcionesCorreo
     public bool UsarSsl { get; set; } = true;
     public string Usuario { get; set; } = string.Empty;
     public string Clave { get; set; } = string.Empty;
+
+    /// <summary>D-285: clave de API de Resend (empieza con «re_»). Solo en variable de entorno Correo__ResendApiKey; nunca en el repo.</summary>
+    public string ResendApiKey { get; set; } = string.Empty;
+
+    /// <summary>D-285: enviar también el Message-ID propio a Resend (para agrupar los avisos en un hilo). Por defecto false: se prueba primero sin él.</summary>
+    public bool ResendMessageId { get; set; } = false;
 
     public string Remitente { get; set; } = string.Empty;
     public string NombreRemitente { get; set; } = "Control de Accesos";

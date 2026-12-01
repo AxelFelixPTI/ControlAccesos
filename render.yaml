@@ -5,7 +5,7 @@ services:
     name: control-accesos
     runtime: docker
     plan: free
-    branch: main-remoto
+    branch: main-remoto-desarrollo-estable
     dockerfilePath: ./Dockerfile
     healthCheckPath: /Cuenta/Ingresar
     autoDeploy: true
@@ -17,8 +17,17 @@ services:
         sync: false
       - key: ConnectionStrings__TRIANONSATELITAL_CAF_PRODD
         sync: false
-      # El plan gratuito de Render bloquea SMTP (puertos 25/465/587): solo modo Simulado.
+      # El plan gratuito de Render bloquea SMTP (puertos 25/465/587), por eso el correo sale por la API HTTP de Resend (D-285).
+      # Para probar sin enviar nada de verdad, cambie Correo__Modo a Simulado desde el panel de Render.
       - key: Correo__Modo
-        value: Simulado
+        value: Resend
+      - key: Correo__ResendApiKey      # clave «re_...» de Resend; solo en el panel de Render
+        sync: false
+      - key: Correo__Remitente         # con dominio verificado: accesos@su-dominio.com; para probar: onboarding@resend.dev
+        sync: false
+      - key: Correo__NombreRemitente
+        value: Control de Accesos
+      - key: Correo__RedirigirA        # modo prueba: TODO sale solo a esta direccion (la de su cuenta de Resend). Vacio = envio normal
+        sync: false
       - key: Correo__UrlBase
         sync: false

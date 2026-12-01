@@ -324,3 +324,6 @@ La columna **Registrado** es la fecha de la entrega en que apareció cada punto.
 | P-188 | **D-281:** asignar `LIC_CAF_CUPOS` (sola o en un rol) a quien deba ajustar cupos y revisar la pantalla «Cupos de atención». Decidir si la capacidad de la esclusa (`EXCLUSA_CAPACIDAD`) también debe entrar en esta licencia; hoy no. C# sin compilar; nada visto en navegador. | 2026-11-29 | Abierto |
 
 | P-186 | **D-282:** los alias se expanden al elegirlos (no se guardan como referencia). Si se quiere que un cambio del alias afecte solicitudes aún no enviadas o futuros reenvíos, habrá que guardar la referencia y expandir al enviar. Revisar en navegador la pantalla y la sugerencia 👥. C# sin compilar. | 2026-11-29 | Abierto |
+
+| P-187 | **D-285:** `EnviadorResend` sin compilar ni probar contra Resend real. Verificar: que acepte las cabeceras `In-Reply-To`/`References` y, con `ResendMessageId=true`, el `Message-ID`; el hilo en Outlook/Gmail; el consumo de cuota (cada destinatario cuenta). Pendiente verificar un dominio propio. | 2026-11-30 | Abierto |
+| P-188 | **D-285:** el plan gratis de Render duerme la web y con ella el envío de correos y el cierre de proveedor; para pruebas con correo estable usar un monitor que la mantenga despierta, o un servicio de pago. | 2026-11-30 | Abierto |

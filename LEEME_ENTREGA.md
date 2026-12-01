@@ -1,12 +1,13 @@
-# Fix D-284 · Correo con todas las fechas de la franja del contratista
+# Entrega D-285 · Correo por Resend y guía de despliegue (Render + Neon + Resend)
 
-Aplicar: `restaurar_bd.ps1 -Database TU_BASE -SoloRutinas` (cambia `ERP_CAF_CORREO_SOLICITUD_DATOS`, que gana la columna `Dias_Texto`) y copiar los archivos del ZIP respetando carpetas. Sin script de tablas nuevo.
+Lea primero `GUIA_DESPLIEGUE_RENDER_NEON_RESEND.md` (paso a paso). No hay SQL nuevo: no hace falta tocar la base por este cambio.
 
 ## Qué cambia
-- El correo de un contratista con varios días muestra «Días de servicio (2): 30/11/2026, 01/12/2026 · ingreso aprox. 08:00» en lugar de solo la primera fecha. Un solo día: igual que antes.
-- La lista y el detalle en pantalla ya mostraban el rango; no se tocaron.
+- Nuevo modo de correo `Resend` (clase `EnviadorResend`, API HTTP en el puerto 443): sirve en Render gratis, donde el SMTP está bloqueado. Los modos `Smtp` y `Simulado` siguen igual.
+- `render.yaml`: `Correo__Modo = Resend` y variables nuevas (`Correo__ResendApiKey`, `Correo__Remitente`, `Correo__RedirigirA`). **Ojo:** cambia `branch:` si despliega otra rama.
+- Archivos: `EnviadorResend.cs` (nuevo), `OpcionesCorreo.cs`, `ServiciosControlAccesos.cs`, `render.yaml`, la guía.
 
 ## Probado
-- Con el demo cargado, la función devuelve las fechas de las franjas de 2 y 3 días (SOL-00452: 26/11, 27/11) y vacío en las demás; todas las suites SQL pasan (Lectura 217/217 al repetir, la falla de orden conocida).
+- Nada de C# se pudo compilar aquí. La lógica copia la de `EnviadorSmtp` y los campos de la API de Resend salen de su documentación pública.
 ## NO probado
-- **C# sin compilar** (`PlantillaCorreo.cs`, `Repo_Correo.cs`, `Dto_Correo_Solicitud.cs`); no vi el correo renderizado. Los correos ya enviados no cambian: use «Reenviar correo» para verlo.
+- Compilación; envío real por Resend; Docker; Neon; Render; verificación de dominio.

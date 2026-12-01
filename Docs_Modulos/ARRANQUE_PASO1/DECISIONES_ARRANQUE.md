@@ -1053,3 +1053,10 @@ En el proveedor el «responsable» es el contacto de la empresa proveedora (`Con
 ## D-284 · Correo: todas las fechas de la franja del contratista (2026-11-30)
 - El correo mostraba solo la primera fecha («Servicio previsto 30/11/2026 08:00») aunque la franja tuviera varios días: leía solo `Fecha_Hora_Prevista`. `ERP_CAF_CORREO_SOLICITUD_DATOS` devuelve ahora `Dias_Texto` (todas las fechas de `CAF_Solicitud_Dia`, vacío si es un solo día) y la plantilla muestra «Días de servicio (N): fechas · ingreso aprox. HH:mm». Solo contratistas con más de un día; el resto de correos no cambia.
 - No se tocaron la lista ni el detalle de pantalla: ya mostraban el rango.
+
+## D-285 · Envío de correo por Resend (API HTTP) y guía de despliegue (2026-11-30)
+- **Por qué:** Render (plan gratuito) bloquea los puertos SMTP 25/465/587; por HTTPS (443) sí sale. Se añade el modo `Correo:Modo = Resend` (clase `EnviadorResend`) junto a `Smtp` y `Simulado`; se elige en `ServiciosControlAccesos`. Mismo contrato (`IEnviadorCorreo`), misma cola y reintentos (`ProcesadorCorreos`).
+- **Contenido del envío:** remitente visible y Reply-To de `CabecerasCorreo`, texto + HTML, adjuntos reales (base64), `In-Reply-To`/`References` como cabeceras, clave de idempotencia = Message-ID. El Message-ID propio solo se envía con `Correo:ResendMessageId = true` (por defecto no; sin él algunos clientes pueden no agrupar el hilo).
+- **Configuración nueva:** `Correo:ResendApiKey` (solo variable de entorno), `Correo:ResendMessageId`. `render.yaml` pasa a `Correo__Modo = Resend` con `Correo__ResendApiKey`, `Correo__Remitente`, `Correo__RedirigirA` (modo prueba).
+- **Límites conocidos de Resend gratis:** 100 correos al día y 3 000 al mes, cada destinatario (Para o copia) cuenta como uno; sin dominio verificado solo entrega a la cuenta propia (se usa `RedirigirA`).
+- Guía paso a paso: `GUIA_DESPLIEGUE_RENDER_NEON_RESEND.md`.

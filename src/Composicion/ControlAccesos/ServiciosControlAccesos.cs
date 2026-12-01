@@ -113,7 +113,9 @@ public static class ServiciosControlAccesos
             var op = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<OpcionesCorreo>>().Value;
             return string.Equals(op.Modo, "Smtp", StringComparison.OrdinalIgnoreCase)
                 ? ActivatorUtilities.CreateInstance<EnviadorSmtp>(sp)
-                : ActivatorUtilities.CreateInstance<EnviadorSimulado>(sp);
+                : string.Equals(op.Modo, "Resend", StringComparison.OrdinalIgnoreCase)
+                    ? ActivatorUtilities.CreateInstance<EnviadorResend>(sp)   // D-285
+                    : ActivatorUtilities.CreateInstance<EnviadorSimulado>(sp);
         });
         s.AddScoped<ProcesadorCorreos>();
         return s;
