@@ -272,6 +272,7 @@ public sealed class Repo_Correo : RepoHelpers, IRepo_Correo
         Empresa_Transportista   = RdStrN(rd, "Empresa_Transportista"),
         Hora_Hasta              = RdStrN(rd, "Hora_Hasta"),
         Empresas_Receptoras     = RdStrN(rd, "Empresas_Receptoras"),
+        Dias_Texto              = RdStrN(rd, "Dias_Texto"),
     };
 
     private static Dto_Correo_Solicitud_Persona MapCorreo_Solicitud_Persona(DbDataReader rd) => new()

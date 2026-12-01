@@ -1049,3 +1049,7 @@ En el proveedor el «responsable» es el contacto de la empresa proveedora (`Con
 - Da a los usuarios demo las licencias de despachos (solicitante, coordinador + dashboard, vigilancia, almacén). Los despachos se cargan **antes** que los proveedores porque comparten la exclusa; el cierre forzado se cierra en el acto. La única entrega «En atención» sigue siendo PM13.
 - Un despacho no tiene ingreso «con desviación»: sus ítems de ingreso (identidad y placa) son críticos y obligan a denegar; por eso no hay «en espera con desviación» como en proveedores.
 - `LIMPIAR_DEMO_INTEGRAL_V2.sql` borra el demo V1.0 y el V2 (mismos DNI `7600NNNN`) y además las empresas de transporte del demo. No corra V1.0 y V2 juntos.
+
+## D-284 · Correo: todas las fechas de la franja del contratista (2026-11-30)
+- El correo mostraba solo la primera fecha («Servicio previsto 30/11/2026 08:00») aunque la franja tuviera varios días: leía solo `Fecha_Hora_Prevista`. `ERP_CAF_CORREO_SOLICITUD_DATOS` devuelve ahora `Dias_Texto` (todas las fechas de `CAF_Solicitud_Dia`, vacío si es un solo día) y la plantilla muestra «Días de servicio (N): fechas · ingreso aprox. HH:mm». Solo contratistas con más de un día; el resto de correos no cambia.
+- No se tocaron la lista ni el detalle de pantalla: ya mostraban el rango.

@@ -118,7 +118,10 @@ public static class PlantillaCorreo
             ("Código", d.Codigo),
             ("Sede", d.Sede ?? "-"),
             ("Tipo de acceso", d.Tipo_Acceso ?? "-"),
-            (contratista ? "Servicio previsto" : proveedor ? "Entrega prevista" : "Visita prevista",
+            // D-284: la franja del contratista puede ser de varios días: se muestran todas las fechas, no solo la primera
+            contratista && !string.IsNullOrWhiteSpace(d.Dias_Texto)
+                ? ($"Días de servicio ({d.Dias_Texto!.Split(',').Length})", $"{d.Dias_Texto} · ingreso aprox. {d.Fecha_Hora_Prevista:HH:mm}")
+                : (contratista ? "Servicio previsto" : proveedor ? "Entrega prevista" : "Visita prevista",
                 d.Fecha_Hora_Prevista.ToString("dd/MM/yyyy HH:mm") + (proveedor && !string.IsNullOrWhiteSpace(d.Hora_Hasta) ? $" – {d.Hora_Hasta} (estimada)" : "")),
             (contratista ? "Empresa contratista" : proveedor ? "Empresa proveedora" : "Empresa visitante", d.Empresa_Visitante),
             (contratista ? "Responsable designado del área usuaria" : "Responsable de atención", Responsable(d)),

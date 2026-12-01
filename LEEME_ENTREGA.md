@@ -1,14 +1,12 @@
-# Entrega D-282 · Alias de correo personales
+# Fix D-284 · Correo con todas las fechas de la franja del contratista
 
-Aplicar con `restaurar_bd.ps1` (SQL nuevo: `51_ALTER_CORREO_ALIAS.sql`, `SP_CAF_CORREO_ALIAS_ALL.sql`) y copiar los archivos del ZIP respetando carpetas.
+Aplicar: `restaurar_bd.ps1 -Database TU_BASE -SoloRutinas` (cambia `ERP_CAF_CORREO_SOLICITUD_DATOS`, que gana la columna `Dias_Texto`) y copiar los archivos del ZIP respetando carpetas. Sin script de tablas nuevo.
 
-## Qué verá
-- Menú **Personalización → Alias de correo**: crear, editar y eliminar alias (nombre + hasta 100 correos; se puede pegar una lista completa). Cada usuario ve solo los suyos.
-- En «Correos en copia» (solicitudes y demás campos con el selector de correos): al escribir el nombre aparece el alias primero (👥, «Alias · N correos»); al elegirlo se agregan todos sus correos como etiquetas, que se pueden quitar una a una.
-- Importante: el alias se **expande al elegirlo**. La solicitud guarda los correos individuales; si luego cambia el alias, las solicitudes ya creadas no cambian.
+## Qué cambia
+- El correo de un contratista con varios días muestra «Días de servicio (2): 30/11/2026, 01/12/2026 · ingreso aprox. 08:00» en lugar de solo la primera fecha. Un solo día: igual que antes.
+- La lista y el detalle en pantalla ya mostraban el rango; no se tocaron.
 
 ## Probado
-- Reconstrucción completa de la BD y todas las suites SQL, incluida la nueva `PRUEBAS_FASE1_CORREO_ALIAS.sql` (18/18: validaciones, unicidad por usuario, aislamiento entre usuarios, edición, baja, reutilizar nombre).
-- `node --check` y prueba en DOM simulado (jsdom): el alias aparece primero al escribir, al elegirlo agrega sus correos, la pantalla lista y abre el formulario.
+- Con el demo cargado, la función devuelve las fechas de las franjas de 2 y 3 días (SOL-00452: 26/11, 27/11) y vacío en las demás; todas las suites SQL pasan (Lectura 217/217 al repetir, la falla de orden conocida).
 ## NO probado
-- **C# sin compilar**; nada visto en navegador; que el menú «Personalización» se vea como se espera con distintos roles activos; HANA.
+- **C# sin compilar** (`PlantillaCorreo.cs`, `Repo_Correo.cs`, `Dto_Correo_Solicitud.cs`); no vi el correo renderizado. Los correos ya enviados no cambian: use «Reenviar correo» para verlo.
