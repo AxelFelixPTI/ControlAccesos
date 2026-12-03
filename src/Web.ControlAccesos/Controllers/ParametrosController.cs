@@ -48,7 +48,7 @@ public sealed class ParametrosController : Controller
     {
         var r = await _sol.DespachoConfigListarAsync(ct);
         if (!r.Success) return Json(new { success = false, message = r.Message });
-        return Json(new { success = true, data = r.Data!.Select(c => new { empresaId = c.ID_Catalogo_Empresa_Grupo, codigo = c.Codigo, empresa = c.Descripcion, transportes = c.Transportes_Permitidos.Split(';', StringSplitOptions.RemoveEmptyEntries), predeterminado = c.Transporte_Predeterminado, fijo = c.Es_Fijo == "Y" }) });
+        return Json(new { success = true, data = r.Data!.Select(c => new { empresaId = c.ID_Catalogo_Empresa_Grupo, codigo = c.Codigo, empresa = c.Descripcion, transportes = c.Transportes_Permitidos.Split(';', StringSplitOptions.RemoveEmptyEntries), predeterminado = c.Transporte_Predeterminado, fijo = c.Es_Fijo == "Y", sinOf = c.Permite_Sin_OF == "Y" }) });
     }
 
     [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(Permiso)]

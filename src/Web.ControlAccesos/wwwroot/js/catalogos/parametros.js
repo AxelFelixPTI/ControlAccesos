@@ -21,10 +21,14 @@
 
     var PREF = 'CUPO_EMPRESA:';
     function esCupo(p) { return p.clave.indexOf(PREF) === 0; }
+    // D-286: una fila por empresa «Despacho sin OF · <empresa>» = Sí / No
+    var PREF_SINOF = 'DESPACHO_SIN_OF:';
+    function esSinOf(p) { return p.clave.indexOf(PREF_SINOF) === 0; }
     function general() { var g = lista.filter(function (x) { return x.clave === 'ATENCIONES_SIMULTANEAS_EMPRESA'; })[0]; return g ? (g.valor === 'SIN_LIMITE' ? 'sin límite' : g.valor) : '1'; }
     // D-244: una fila de cupo por empresa; se muestra con el nombre de la empresa
     function nombreDe(p) {
         if (esCupo(p)) return ['Cupo de ' + (p.descripcion || p.clave.substring(PREF.length)), 'Cuántas entregas puede atender a la vez esta empresa. Es independiente de las demás: un número de 1 a 99, sin límite, o «general» para usar el valor general.'];
+        if (esSinOf(p)) return ['Despacho sin OF · ' + (p.descripcion || p.clave.substring(PREF_SINOF.length)), 'Si esta empresa puede registrar despachos sin número de OF (indicando una descripción). Si en un despacho se marcan varias empresas, todas deben permitirlo; si no, deben indicar al menos una OF o una OV.'];
         return NOMBRE[p.clave] || [p.clave, p.descripcion || ''];
     }
 
@@ -52,6 +56,7 @@
     function mostrar(p) {
         if (p.valor === 'SIN_LIMITE') return 'Sin límite';
         if (esCupo(p) && p.valor === 'GENERAL') return 'General (' + general() + ')';
+        if (esSinOf(p)) return p.valor === 'Y' ? 'Sí' : 'No';
         if (p.clave === 'PLACA_OBLIGATORIA') return p.valor === 'N' ? 'No' : 'Sí';
         if (p.clave === 'INCIDENCIA_POST_SALIDA') return p.valor === 'Y' ? 'Sí' : 'No';
         if (p.clave === 'SOLICITUD_HORAS_ANTICIPACION_APROBAR') return p.valor === '0' ? 'Apagado (0)' : p.valor + ' h antes de la visita';
@@ -60,7 +65,10 @@
 
     function editar(p, n) {
         var inp, leer, ctl;
-        if (p.clave === 'PLACA_OBLIGATORIA') {
+        if (esSinOf(p)) {
+            inp = el('select', {}, [el('option', { value: 'N', text: 'No, deben indicar una OF o una OV' }), el('option', { value: 'Y', text: 'Sí, puede registrar despachos sin OF' })]);
+            inp.value = p.valor === 'Y' ? 'Y' : 'N'; leer = function () { return inp.value; }; ctl = inp;
+        } else if (p.clave === 'PLACA_OBLIGATORIA') {
             inp = el('select', {}, [el('option', { value: 'Y', text: 'Sí, se exige' }), el('option', { value: 'N', text: 'No, es opcional' })]);
             inp.value = p.valor === 'N' ? 'N' : 'Y'; leer = function () { return inp.value; }; ctl = inp;
         } else if (p.clave === 'INCIDENCIA_POST_SALIDA') {

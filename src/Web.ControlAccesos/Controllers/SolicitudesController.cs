@@ -112,7 +112,7 @@ public sealed class SolicitudesController : Controller
             data = new
             {
                 servicioAppNombre = servApp,   // D-279
-                despachoConfig = (cfgDesp.Success ? cfgDesp.Data! : new()).Select(c => new { empresaId = c.ID_Catalogo_Empresa_Grupo, transportes = c.Transportes_Permitidos.Split(';', StringSplitOptions.RemoveEmptyEntries), predeterminado = c.Transporte_Predeterminado }),
+                despachoConfig = (cfgDesp.Success ? cfgDesp.Data! : new()).Select(c => new { empresaId = c.ID_Catalogo_Empresa_Grupo, transportes = c.Transportes_Permitidos.Split(';', StringSplitOptions.RemoveEmptyEntries), predeterminado = c.Transporte_Predeterminado, sinOf = c.Permite_Sin_OF == "Y" }),
                 placaObligatoria = placaObl,   // D-239: parámetro PLACA_OBLIGATORIA
                 tipos = tipos.Data!.Select(t => new { id = t.ID_Catalogo_Tipo_Acceso, codigo = t.Codigo, texto = t.Descripcion, usable = t.Usable, leyenda = t.Leyenda }),
                 sedes = sedesJson,

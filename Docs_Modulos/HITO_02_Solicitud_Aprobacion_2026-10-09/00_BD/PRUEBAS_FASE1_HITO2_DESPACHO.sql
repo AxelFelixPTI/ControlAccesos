@@ -78,7 +78,7 @@ BEGIN
         pg_temp.q('SELECT STRING_AGG(I."Codigo", '','' ORDER BY I."Codigo") FROM "Tipo_Acceso_Item_Checklist" T JOIN "Catalogo_Item_Checklist" I ON I."ID_Catalogo_Item_Checklist" = T."ID_Catalogo_Item_Checklist" WHERE T."Eliminado" = ''N'' AND T."ID_Catalogo_Tipo_Acceso" = ' || v_desp), '');
     PERFORM pg_temp.chk('Fábrica: la guía de remisión es un ítem crítico de SALIDA', 'SALIDA|Y',
         pg_temp.q('SELECT "Etapa" || ''|'' || "Es_Critico" FROM "Catalogo_Item_Checklist" WHERE "Codigo" = ''SAL_DESPACHO_GUIA'''), '');
-    PERFORM pg_temp.chk('Fábrica: transporte por empresa — PT y TA solo servicio tipo Cabify; TE y TS cliente o contratado', 'PROPIO_CLIENTE;CONTRATADO|SERVICIO_APP|SERVICIO_APP|PROPIO_CLIENTE;CONTRATADO',
+    PERFORM pg_temp.chk('Fábrica: transporte por empresa — PT y TA solo servicio tipo Cabify; TE y TS cliente o contratado', 'PROPIO_CLIENTE;CONTRATADO;OTRO|SERVICIO_APP;OTRO|SERVICIO_APP;OTRO|PROPIO_CLIENTE;CONTRATADO;OTRO',
         pg_temp.q('SELECT STRING_AGG(X."Transportes_Permitidos", ''|'' ORDER BY X."ID_Catalogo_Empresa_Grupo") FROM "ERP_CAF_DESPACHO_CONFIG_LISTAR"() X WHERE X."ID_Catalogo_Empresa_Grupo" IN (' || v_pt || ',' || v_ta || ',' || v_te || ',' || v_ts || ')'), '');
     PERFORM pg_temp.chk('Fábrica: parámetros — dashboard AMBOS; sin ingreso vehicular: proveedor Y, despacho N', 'AMBOS|Y|N',
         "ERP_CAF_PARAMETRO_VALOR"('DASHBOARD_ENTREGAS_MODO') || '|' || "ERP_CAF_PARAMETRO_VALOR"('PROVEEDOR_PERMITE_SIN_INGRESO_VEHICULAR') || '|' || "ERP_CAF_PARAMETRO_VALOR"('DESPACHO_PERMITE_SIN_INGRESO_VEHICULAR'), '');
@@ -188,7 +188,7 @@ BEGIN
         pg_temp.q('SELECT T."Codigo" || ''|'' || S."Estado" || ''|'' || S."Codigo" FROM "CAF_Solicitud" S JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso" WHERE S."ID_Solicitud" = ' || v_s1), '');
     PERFORM pg_temp.chk('Crear PT: OF, OV y orden normalizadas; transporte fijo de la empresa', 'OF-1001;OF-1002|OV-77|ORD-5|SERVICIO_APP',
         pg_temp.q('SELECT "Numeros_OF" || ''|'' || "Numeros_OV" || ''|'' || "Numeros_Orden" || ''|'' || "Despacho_Transporte" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s1), '');
-    PERFORM pg_temp.chk('Crear PT: empresa, placa normalizada, contacto y correo del responsable', POSITION('x' IN 'x')::TEXT || '|' || 'ABC123|Vera Ventas|51999111222|ventas@ejemplo.pe',
+    PERFORM pg_temp.chk('Crear PT: empresa, placa normalizada, contacto y correo del responsable', POSITION('x' IN 'x')::TEXT || '|' || 'ABC123|VERA VENTAS|51999111222|ventas@ejemplo.pe',
         pg_temp.q('SELECT (S."ID_Catalogo_Empresa_Grupo_Destino" = ' || v_pt || ')::INT || ''|'' || S."Placa_Vehiculo" || ''|'' || S."Contacto_Nombre" || ''|'' || S."Contacto_Telefonos" || ''|'' || S."Contacto_Correos" FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = ' || v_s1), '');
     PERFORM pg_temp.chk('Crear PT: motivo fijo «Despacho de productos» y sin responsable de atención', 'DESPACHO_PRODUCTOS|(nulo)',
         pg_temp.q('SELECT M."Codigo" || ''|'' || COALESCE(CAST(S."ID_Personal_Responsable" AS TEXT), ''(nulo)'') FROM "CAF_Solicitud" S JOIN "Catalogo_Motivo_Visita" M ON M."ID_Catalogo_Motivo_Visita" = S."ID_Catalogo_Motivo_Visita" WHERE S."ID_Solicitud" = ' || v_s1), '');
@@ -355,7 +355,7 @@ BEGIN
     -- ===================================================== M. AJUSTES D-279 (sin OF, contacto opcional, empresa de transporte, unión de transportes)
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
         NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Y', 'Paneles de muestra para feria', NULL, v_usd, v_s1, v_cs, v_cod, v_msg);
-    PERFORM pg_temp.chk('Sin OF: con descripción y sin contacto se crea', '100|Y|Paneles de muestra para feria|(nulo)',
+    PERFORM pg_temp.chk('Sin OF: con descripción y sin contacto se crea', '100|Y|PANELES DE MUESTRA PARA FERIA|(nulo)',
         v_cod::TEXT || '|' || pg_temp.q('SELECT "Despacho_Sin_OF" || ''|'' || "Despacho_Descripcion" || ''|'' || COALESCE("Numeros_OF", ''(nulo)'') FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s1), v_msg);
     CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Norte S.A.', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_pt::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
         NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Y', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
@@ -374,15 +374,56 @@ BEGIN
     PERFORM pg_temp.chk('Empresa de transporte: el RUC va con el nombre y tiene 11 dígitos', '|400|400|', 
         "ERP_CAF_FN_EMPRESA_TRANSPORTE_VALIDAR"('Fletes SAC', '20123456789') || '|' || CASE WHEN "ERP_CAF_FN_EMPRESA_TRANSPORTE_VALIDAR"('Fletes SAC', '123') <> '' THEN '400' END || '|'
         || CASE WHEN "ERP_CAF_FN_EMPRESA_TRANSPORTE_VALIDAR"(NULL, '20123456789') <> '' THEN '400' END || '|', '');
-    PERFORM pg_temp.chk('Catálogo: la empresa de transporte de un despacho contratado quedó registrada y se busca por nombre', '1|Transportes Contratados SAC',
+    PERFORM pg_temp.chk('Catálogo: la empresa de transporte de un despacho contratado quedó registrada y se busca por nombre', '1|TRANSPORTES CONTRATADOS SAC',
         pg_temp.q('SELECT COUNT(*) || ''|'' || MAX("Nombre") FROM "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR"(''contratados'')'), '');
     PERFORM pg_temp.chk('Catálogo: se busca también por el comienzo del RUC', '1|20999888777',
         pg_temp.q('SELECT COUNT(*) || ''|'' || MAX("Ruc") FROM "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR"(''209998'')'), '');
     PERFORM pg_temp.chk('Catálogo: menos de 2 letras no devuelve nada', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR"(''t'')'), '');
-    PERFORM pg_temp.chk('Transportes: PT con TE (sin ninguno en común) ofrece todos los posibles', 'SERVICIO_APP;PROPIO_CLIENTE;CONTRATADO',
+    PERFORM pg_temp.chk('Transportes: PT con TE (sin ninguno en común) ofrece todos los posibles (más «Otro»)', 'SERVICIO_APP;PROPIO_CLIENTE;CONTRATADO;OTRO',
         "ERP_CAF_FN_DESPACHO_TRANSPORTES"(v_pt || ',' || v_te), '');
-    PERFORM pg_temp.chk('Transportes: PT con TA (en común) deja solo el servicio por aplicación', 'SERVICIO_APP', "ERP_CAF_FN_DESPACHO_TRANSPORTES"(v_pt || ',' || v_ta), '');
+    PERFORM pg_temp.chk('Transportes: PT con TA (en común) deja el servicio por aplicación y «Otro»', 'SERVICIO_APP;OTRO', "ERP_CAF_FN_DESPACHO_TRANSPORTES"(v_pt || ',' || v_ta), '');
     PERFORM pg_temp.chk('Parámetro: nombre del servicio por aplicación = Cabify', 'Cabify', "ERP_CAF_PARAMETRO_VALOR"('DESPACHO_SERVICIO_APP_NOMBRE'), '');
+
+    -- ===================================================== N. REGLAS D-286 (OF u OV, «sin OF» por parámetro, transporte «Otro», mayúsculas)
+    PERFORM pg_temp.chk('D-286 config: PT y TA permiten sin OF; TE y TS no (orden por id: TE, PT, TA, TS)', 'N|Y|Y|N',
+        pg_temp.q('SELECT STRING_AGG(X."Permite_Sin_OF", ''|'' ORDER BY X."ID_Catalogo_Empresa_Grupo") FROM "ERP_CAF_DESPACHO_CONFIG_LISTAR"() X WHERE X."ID_Catalogo_Empresa_Grupo" IN (' || v_pt || ',' || v_ta || ',' || v_te || ',' || v_ts || ')'), '');
+    PERFORM pg_temp.chk('D-286 sin OF: función por empresas — PT+TA sí, PT+TE no, TE no', 'Y|N|N',
+        "ERP_CAF_FN_DESPACHO_SIN_OF_PERMITIDO"(v_pt || ',' || v_ta) || '|' || "ERP_CAF_FN_DESPACHO_SIN_OF_PERMITIDO"(v_pt || ',' || v_te) || '|' || "ERP_CAF_FN_DESPACHO_SIN_OF_PERMITIDO"(v_te::TEXT), '');
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_te::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Y', 'Muestras', NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 sin OF en una empresa que no lo permite se rechaza', '400|Alguna de las empresas elegidas no permite despachos sin OF: indique la OF o la OV.', v_cod::TEXT || '|' || v_msg, '');
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_pt || ',' || v_te, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        NULL, NULL, NULL, 'SERVICIO_APP', NULL, NULL, NULL, 'Y', 'Muestras', NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 sin OF con PT + TE (una no lo permite) se rechaza', '400', v_cod::TEXT, v_msg);
+    UPDATE "CAF_Parametro" SET "Valor" = 'Y' WHERE "Clave" = 'DESPACHO_SIN_OF:TRIANON_ENERGO';
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_te::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Y', 'Muestras', NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 el administrador activa el parámetro y TE ya puede despachar sin OF', '100', v_cod::TEXT, v_msg);
+    UPDATE "CAF_Parametro" SET "Valor" = 'N' WHERE "Clave" = 'DESPACHO_SIN_OF:TRIANON_ENERGO';
+    CALL "ERP_CAF_PARAMETRO_GUARDAR"('DESPACHO_SIN_OF:TRIANON_ENERGO', 'X', 0, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 parámetro sin OF solo acepta Y o N', '400', v_cod::TEXT, v_msg);
+    -- OF u OV
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_te::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 sin OF ni OV se rechaza', '400|Indique al menos un número de OF o de OV de este despacho.', v_cod::TEXT || '|' || v_msg, '');
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_te::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        NULL, 'ov-500', NULL, NULL, NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s2, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 solo con OV se crea (OV normalizada, sin OF)', '100|OV-500|(nulo)',
+        v_cod::TEXT || '|' || pg_temp.q('SELECT "Numeros_OV" || ''|'' || COALESCE("Numeros_OF", ''(nulo)'') FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s2), v_msg);
+    PERFORM pg_temp.chk('D-286 el cliente se guardó en mayúsculas', 'CLIENTE SUR', pg_temp.q('SELECT "Empresa_Visitante" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s2), '');
+    -- transporte «Otro»
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_te::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        'OF-77', NULL, NULL, 'OTRO', NULL, NULL, NULL, 'N', NULL, NULL, v_usd, v_s3, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 transporte «Otro» sin detalle se rechaza', '400|Indique el detalle del transporte (opción «Otro»).', v_cod::TEXT || '|' || v_msg, '');
+    CALL "ERP_CAF_SOLICITUD_CREAR_DESPACHO"(v_ves, v_fut, 'Cliente Sur', NULL, v_q1::TEXT, NULL, NULL, NULL, NULL, v_te::TEXT, pg_temp.cond(v_q1, NULL, 'Carlos Chofer', 'abc-123'),
+        'OF-77', NULL, NULL, 'OTRO', 'moto del cliente', NULL, NULL, 'N', NULL, '20123456789', v_usd, v_s3, v_cs, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 transporte «Otro» con detalle: se guarda en mayúsculas y sin RUC', '100|OTRO|MOTO DEL CLIENTE|(nulo)',
+        v_cod::TEXT || '|' || pg_temp.q('SELECT "Despacho_Transporte" || ''|'' || "Empresa_Transportista" || ''|'' || COALESCE("Empresa_Transportista_RUC", ''(nulo)'') FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_s3), v_msg);
+    PERFORM pg_temp.chk('D-286 «Otro» no entra al catálogo de empresas de transporte', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_EMPRESA_TRANSPORTE_BUSCAR"(''moto del'')'), '');
+    PERFORM pg_temp.chk('D-286 «Otro» solo se ofrece si TODAS las empresas lo permiten (TS quedó sin «Otro» arriba)', 'SERVICIO_APP;PROPIO_CLIENTE;CONTRATADO;OTRO|SERVICIO_APP;PROPIO_CLIENTE;CONTRATADO',
+        "ERP_CAF_FN_DESPACHO_TRANSPORTES"(v_pt || ',' || v_te) || '|' || "ERP_CAF_FN_DESPACHO_TRANSPORTES"(v_ta || ',' || v_ts), '');
+    CALL "ERP_CAF_DESPACHO_CONFIG_GUARDAR"(v_ts, 'PROPIO_CLIENTE;CONTRATADO;OTRO', 'PROPIO_CLIENTE', v_uadm, v_cod, v_msg);
+    PERFORM pg_temp.chk('D-286 la administración puede volver a permitir «Otro» en una empresa', '100|PROPIO_CLIENTE;CONTRATADO;OTRO', v_cod::TEXT || '|' || pg_temp.q('SELECT "Transportes_Permitidos" FROM "ERP_CAF_DESPACHO_CONFIG_LISTAR"() WHERE "ID_Catalogo_Empresa_Grupo" = ' || v_ts), v_msg);
 END $$;
 
 SELECT n || '|' || prueba || '|' || esperado || '|' || obtenido || '|' || CASE WHEN esperado = obtenido THEN 'OK' ELSE '*** FALLA ***' END || '|' || detalle FROM pruebas ORDER BY n;

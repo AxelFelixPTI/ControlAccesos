@@ -84,6 +84,16 @@ var SOL = (function () {
     function fila(hijos) { return el('div', { class: 'fila' }, hijos); }
     function w(cls, nodo) { nodo.classList.add(cls); return nodo; }
     function texto(valor, max, ph) { var i = el('input', { type: 'text', maxlength: String(max), autocomplete: 'off', placeholder: ph || '' }); i.value = valor || ''; return i; }
+    // D-286: campos de nombre/empresa/cliente en mayúsculas (se convierte al escribir sin mover el cursor; el servidor también las normaliza).
+    function mayus(i) {
+        i.style.textTransform = 'uppercase';
+        i.addEventListener('input', function () {
+            var a = i.selectionStart, b = i.selectionEnd, u = i.value.toUpperCase();
+            if (u !== i.value) { i.value = u; try { i.setSelectionRange(a, b); } catch (e) { /* tipos sin selección */ } }
+        });
+        i.value = i.value.toUpperCase();
+        return i;
+    }
     function errores(r) {
         var det = (r.errors || []).map(function (e) { return e.message; }).filter(Boolean);
         return det.length ? det.join(' ') : (r.message || 'No se pudo completar la operación.');
@@ -91,7 +101,7 @@ var SOL = (function () {
 
     var placaObl = true;   // D-239: parámetro PLACA_OBLIGATORIA, lo trae la lista de opciones
     // D-276: filas de detalle de una entrega (proveedor) o despacho. contacto = rótulo de la fila de contacto.
-    var NOMBRE_TRANSPORTE = { SERVICIO_APP: 'Servicio por aplicación', PROPIO_CLIENTE: 'Propio del cliente', CONTRATADO: 'Contratado' };
+    var NOMBRE_TRANSPORTE = { SERVICIO_APP: 'Servicio por aplicación', PROPIO_CLIENTE: 'Propio del cliente', CONTRATADO: 'Contratado', OTRO: 'Otro' };
     function esEntrega(cod) { return cod === 'PROVEEDOR' || cod === 'DESPACHO'; }
     function filasEntrega(s, contacto) {
         var tel = (s.contactoTelefonos || '').split(';').filter(Boolean).join(', ');
@@ -404,11 +414,11 @@ var SOL = (function () {
         var diasFijos = editar && (v.dias || []).length > 0;
         var selDias = selectorDias(v.dias && !editar ? v.dias.map(function (d) { return d.fecha; }) : [], '', '');
         function usaDias() { return esContratista() && !diasFijos && !(editar && !(v.dias || []).length); }
-        var empresa = texto(v.empresa, 250, '');
+        var empresa = mayus(texto(v.empresa, 250, ''));
         var motivo = el('select'); motivo.appendChild(el('option', { value: '', text: 'Elija el motivo' }));
         op.motivos.forEach(function (m) { motivo.appendChild(el('option', { value: String(m.id), text: m.texto })); });
         motivo.value = v.motivoId && op.motivos.some(function (m) { return m.id === v.motivoId; }) ? String(v.motivoId) : '';
-        var detalle = texto(esContratista() ? '' : v.motivoDetalle, 250, 'Describa el motivo');
+        var detalle = mayus(texto(esContratista() ? '' : v.motivoDetalle, 250, 'Describa el motivo'));
         var detalleCampo = campo('Detalle del motivo *', detalle);
         var obs = el('textarea', { rows: '2', maxlength: '500', placeholder: 'Opcional. Se incluye en el correo que reciben Coordinación, Vigilancia y las personas en copia' }); obs.value = v.observaciones || '';
         var sugEmpresa = sugerencias(empresa, 2, function (q) {
@@ -427,8 +437,8 @@ var SOL = (function () {
 
         // ── Campos del contratista ──
         var actividades = el('textarea', { rows: '3', maxlength: '250', placeholder: 'Ej.: mantenimiento de aire acondicionado, cableado de red…' }); actividades.value = esContratista() ? (v.motivoDetalle || '') : '';
-        var areaDetalle = texto(v.areaDetalle, 300, 'Opcional. Ej.: sala de servidores, segundo piso');
-        var cNombre = texto(v.contactoNombre, 200, 'Persona de contacto de la empresa contratista');
+        var areaDetalle = mayus(texto(v.areaDetalle, 300, 'Opcional. Ej.: sala de servidores, segundo piso'));
+        var cNombre = mayus(texto(v.contactoNombre, 200, 'Persona de contacto de la empresa contratista'));
         var cTel = texto(v.contactoTelefonos, 100, '999 111 222; 01 555 0000');
         var cCorreos = chipsCorreo(v.contactoCorreos, urlResp.replace(/Responsables$/, 'Correos'), 'contacto@contratista.com');
 
@@ -440,11 +450,11 @@ var SOL = (function () {
         var grupo = el('div', { class: 'chk-fila' });
         (op.empresasGrupo || []).forEach(function (g) {
             var cb = el('input', { type: 'checkbox' }); cb.checked = !!empresasSel[g.id];
-            cb.addEventListener('change', function () { if (cb.checked) empresasSel[g.id] = true; else delete empresasSel[g.id]; if (typeof sincTransporte === 'function' && esDespacho()) sincTransporte(); });
+            cb.addEventListener('change', function () { if (cb.checked) empresasSel[g.id] = true; else delete empresasSel[g.id]; if (typeof sincTransporte === 'function' && esDespacho()) { sincTransporte(); sincSinOf(); } });
             grupo.appendChild(el('label', { class: 'chk' }, [cb, el('span', { text: g.texto })]));
         });
         function empresasElegidas() { return (op.empresasGrupo || []).filter(function (g) { return empresasSel[g.id]; }); }
-        var pNombre = texto(v.contactoNombre, 200, 'Quién responde por esta entrega');
+        var pNombre = mayus(texto(v.contactoNombre, 200, 'Quién responde por esta entrega'));
         // D-237: teléfonos celulares como etiquetas (mínimo 1, cada uno de 9 dígitos o más), OC como etiquetas (mínimo 1), campos opcionales compactados.
         var pTel = chipsTelefonos(v.contactoTelefonos, 'Escriba un celular y pulse Enter');
         var ocChips = chipsOc((v.numerosOc || []).join(';'), 'Escriba la OC y pulse Enter');
@@ -453,7 +463,7 @@ var SOL = (function () {
         // D-279: empresa de transporte = nombre + RUC, que van juntos (opcionales). Sugiere las ya registradas: al elegir una por nombre se completa el RUC,
         // y al escribir el comienzo de un RUC aparece su nombre. Solo letras en el nombre; el RUC solo admite dígitos.
         function empresaTransporte(nombreIni, rucIni) {
-            var nom = texto(nombreIni, 200, 'Nombre o razón social'), ruc = texto(rucIni, 11, '11 dígitos');
+            var nom = mayus(texto(nombreIni, 200, 'Nombre o razón social')), ruc = texto(rucIni, 11, '11 dígitos');
             ruc.setAttribute('inputmode', 'numeric');
             var url = urlResp.replace(/Responsables$/, 'EmpresasTransporte');
             function buscar(q) { return CAF.pedir(url + '?q=' + encodeURIComponent(q)).then(function (r) { return r.success ? r.data : []; }); }
@@ -482,36 +492,53 @@ var SOL = (function () {
         var ofChips = chipsDoc((v.numerosOf || []).join(';'), 'Escriba la OF y pulse Enter', 'OF');
         var ovChips = chipsDoc((v.numerosOv || []).join(';'), 'Escriba la OV y pulse Enter', 'OV');
         var ordChips = chipsDoc((v.numerosOrden || []).join(';'), 'Escriba la orden y pulse Enter', 'orden');
-        var opcOv = opcional('Añadir N.º de OV', campo('N.º de OV', ovChips, 'Enter agrega; hasta 5.'), (v.numerosOv || []).length > 0, null);
         var opcOrd = opcional('Añadir N.º de orden', campo('N.º de orden', ordChips, 'Enter agrega; hasta 5.'), (v.numerosOrden || []).length > 0, null);
         var sinOf = el('input', { type: 'checkbox' }); sinOf.checked = !!v.sinOf;
         var sinOfNodo = el('label', { class: 'chk' }, [sinOf, el('span', { text: 'Despacho sin OF' })]);
-        var descSinOf = texto(v.descripcionDespacho, 300, 'Qué se despacha (ej.: muestras para feria)');
-        var ofCampo = w('f-m', campo('N.º de OF *', ofChips, 'Enter agrega; hasta 5.'));
+        var descSinOf = mayus(texto(v.descripcionDespacho, 300, 'Qué se despacha (ej.: muestras para feria)'));
+        // D-286: al menos una OF o una OV; «sin OF» solo si todas las empresas marcadas lo permiten (parámetro DESPACHO_SIN_OF:<empresa>)
+        var ofCampo = w('f-m', campo('N.º de OF', ofChips, 'Enter agrega; hasta 5. Indique al menos una OF o una OV.'));
+        var ovCampo = w('f-m', campo('N.º de OV', ovChips, 'Enter agrega; hasta 5.'));
         var descCampo = w('f-m', campo('Descripción del despacho *', descSinOf, 'Como no hay OF, indique qué se despacha.'));
-        function sincSinOf() { ofCampo.hidden = sinOf.checked; descCampo.hidden = !sinOf.checked; }
+        function sinOfPermitido() {
+            var cfg = op.despachoConfig || [], ids = empresasElegidas().map(function (g) { return g.id; });
+            return ids.length > 0 && ids.every(function (id) { var c = cfg.filter(function (x) { return x.empresaId === id; })[0]; return !!(c && c.sinOf); });
+        }
+        function sincSinOf() {
+            var ok = sinOfPermitido();
+            if (!ok) sinOf.checked = false;
+            sinOfNodo.hidden = !ok; ofCampo.hidden = sinOf.checked; descCampo.hidden = !sinOf.checked;
+        }
         sinOf.addEventListener('change', sincSinOf); sincSinOf();
-        var NOMBRE_TRANSP = { SERVICIO_APP: 'Servicio de transporte por aplicación', PROPIO_CLIENTE: 'Transporte propio de cliente', CONTRATADO: 'Transporte contratado' };
-        var ORDEN_TRANSP = ['SERVICIO_APP', 'PROPIO_CLIENTE', 'CONTRATADO'];
+        var NOMBRE_TRANSP = { SERVICIO_APP: 'Servicio de transporte por aplicación', PROPIO_CLIENTE: 'Transporte propio de cliente', CONTRATADO: 'Transporte contratado', OTRO: 'Otro (indicar cuál)' };
+        var ORDEN_TRANSP = ['SERVICIO_APP', 'PROPIO_CLIENTE', 'CONTRATADO', 'OTRO'], REALES_TRANSP = ['SERVICIO_APP', 'PROPIO_CLIENTE', 'CONTRATADO'];
         var transpSel = el('select');
         var servicioApp = el('input', { type: 'text', readonly: 'readonly', tabindex: '-1' }); servicioApp.value = op.servicioAppNombre || 'Cabify';
         var servicioCampo = w('f-s', campo('Servicio', servicioApp));
+        // D-286: «Otro» pide un detalle libre (se guarda junto a la empresa de transporte)
+        var otroTransp = mayus(texto(v.transporte === 'OTRO' ? v.empresaTransportista : '', 200, 'Indique qué transporte se usará'));
+        var otroCampo = w('f-m', campo('Detalle del transporte *', otroTransp));
         var etD = empresaTransporte(v.empresaTransportista, v.empresaTransportistaRuc);
         var opcEtD = opcional('Indicar empresa de transporte', etD.nodo, !!(v.empresaTransportista || v.empresaTransportistaRuc), etD.limpiar);
         // Transportes que permiten TODAS las empresas marcadas; si ninguno es común, todos los que permite alguna (el solicitante elige).
+        // «Otro» no entra en el cálculo de transportes en común (si no, sería siempre el único común); se agrega al final si TODAS lo permiten.
         function transportesPermitidos() {
             var cfg = op.despachoConfig || [], ids = empresasElegidas().map(function (g) { return g.id; });
-            var inter = null, union = {};
+            var inter = null, union = {}, otroTodas = ids.length > 0;
             ids.forEach(function (id) {
                 var c = cfg.filter(function (x) { return x.empresaId === id; })[0]; var t = c ? c.transportes : ORDEN_TRANSP;
-                t.forEach(function (x) { union[x] = true; });
-                inter = inter === null ? t.slice() : inter.filter(function (x) { return t.indexOf(x) >= 0; });
+                var reales = t.filter(function (x) { return REALES_TRANSP.indexOf(x) >= 0; });
+                reales.forEach(function (x) { union[x] = true; });
+                inter = inter === null ? reales.slice() : inter.filter(function (x) { return reales.indexOf(x) >= 0; });
+                if (t.indexOf('OTRO') < 0) otroTodas = false;
             });
-            var lista = (inter && inter.length) ? inter : ORDEN_TRANSP.filter(function (x) { return union[x]; });
-            return { lista: ORDEN_TRANSP.filter(function (x) { return lista.indexOf(x) >= 0; }), pred: (cfg.filter(function (x) { return ids.length && x.empresaId === ids[0]; })[0] || {}).predeterminado || '' };
+            var lista = (inter && inter.length) ? inter : REALES_TRANSP.filter(function (x) { return union[x]; });
+            lista = REALES_TRANSP.filter(function (x) { return lista.indexOf(x) >= 0; });
+            if (otroTodas) lista.push('OTRO');
+            return { lista: lista, pred: (cfg.filter(function (x) { return ids.length && x.empresaId === ids[0]; })[0] || {}).predeterminado || '' };
         }
         var transpPrevio = v.transporte || '';
-        function sincVisTransporte() { servicioCampo.hidden = transpSel.value !== 'SERVICIO_APP'; opcEtD.nodo.hidden = transpSel.value !== 'CONTRATADO'; }
+        function sincVisTransporte() { servicioCampo.hidden = transpSel.value !== 'SERVICIO_APP'; opcEtD.nodo.hidden = transpSel.value !== 'CONTRATADO'; otroCampo.hidden = transpSel.value !== 'OTRO'; }
         function sincTransporte() {
             var t = transportesPermitidos(), actual = transpSel.value || transpPrevio;
             transpSel.textContent = '';
@@ -622,14 +649,14 @@ var SOL = (function () {
             var campoEmpresa = w('f-l', campo(c ? 'Empresa contratista *' : desp ? 'Cliente *' : prov ? 'Empresa proveedora *' : 'Empresa o procedencia *', el('div', { class: 'sug-wrap' }, [empresa, sugEmpresa])));
             if (desp) {
                 nodo.appendChild(fila([campoEmpresa, w('alin', sinOfNodo)]));
-                nodo.appendChild(fila([ofCampo, descCampo]));
-                nodo.appendChild(opcOv.nodo); nodo.appendChild(opcOrd.nodo);
+                nodo.appendChild(fila([ofCampo, ovCampo, descCampo]));
+                nodo.appendChild(opcOrd.nodo);
             }
             else if (prov) { nodo.appendChild(fila([w('f-m', campo('N.º de OC de la entrega *', ocChips, 'Enter agrega; hasta 5.')), campoEmpresa])); nodo.appendChild(opcTransp.nodo); }
             else nodo.appendChild(fila([campoEmpresa]));
             if (esProveedor()) {
                 nodo.appendChild(campo(desp ? 'Empresa(s) que despachan *' : 'Empresa(s) receptora(s) de la entrega (Cliente(s)) *', grupo, 'Marque una o varias (hasta 4).'));
-                if (desp) { sincTransporte(); nodo.appendChild(fila([w('f-m', campo('Transporte *', transpSel, 'Si las empresas marcadas no coinciden, elija entre todos los posibles.')), servicioCampo])); nodo.appendChild(opcEtD.nodo); sincVisTransporte(); }
+                if (desp) { sincTransporte(); nodo.appendChild(fila([w('f-m', campo('Transporte *', transpSel, 'Si las empresas marcadas no coinciden, elija entre todos los posibles.')), servicioCampo])); nodo.appendChild(otroCampo); nodo.appendChild(opcEtD.nodo); sincSinOf(); sincVisTransporte(); }
                 nodo.appendChild(opcContacto.nodo);
                 nodo.appendChild(el('hr', { class: 'sep' }));
                 nodo.appendChild(campo('Correos en copia (opcional)', copias, 'Reciben copia de los avisos de la solicitud.'));
@@ -644,7 +671,7 @@ var SOL = (function () {
                 nodo.appendChild(zonasNodo); nodo.appendChild(aviso);
                 nodo.appendChild(opcArea.nodo);
                 nodo.appendChild(el('h4', { text: 'Contacto de la empresa contratista' }));
-                nodo.appendChild(fila([w('f-l', campo('Nombre del contacto *', cNombre)), w('f-m', campo('Teléfonos *', cTel, 'Varios, separados por «;».')), w('f-l', campo('Correos *', cCorreos, 'No se copian solos a los avisos.'))]));
+                nodo.appendChild(fila([w('f-l', campo('Nombre del contacto *', cNombre)), w('f-m', campo('Teléfonos *', cTel, 'Varios, separados por «;».')), w('f-l', campo('Correos (opcional)', cCorreos, 'Solo es un dato de contacto: no recibe los avisos.'))]));
             } else {
                 nodo.appendChild(fila([w('f-m', campo('Motivo de la visita *', motivo)), w('f-l', detalleCampo)]));
                 nodo.appendChild(zonasNodo); nodo.appendChild(aviso);
@@ -665,9 +692,9 @@ var SOL = (function () {
                 fecha: usaDias() ? (selDias.dias()[0] || '') : diasFijos ? v.fecha : fecha.value, hora: usaDias() ? '00:00' : diasFijos ? v.hora : hora.value,
                 dias: usaDias() ? selDias.dias() : [], horaDesde: usaDias() ? selDias.horaDesde() : '', horaHasta: usaDias() ? selDias.horaHasta() : p && opcFranja.abierto() ? horaFin.value : '',
                 numerosOc: p && !esDespacho() ? ocChips.lista() : null, sinOf: esDespacho() && sinOf.checked, descripcionDespacho: esDespacho() && sinOf.checked ? descSinOf.value : '',
-                numerosOf: esDespacho() ? (sinOf.checked ? [] : ofChips.lista()) : null, numerosOv: esDespacho() && opcOv.abierto() ? ovChips.lista() : [], numerosOrden: esDespacho() && opcOrd.abierto() ? ordChips.lista() : [],
+                numerosOf: esDespacho() ? (sinOf.checked ? [] : ofChips.lista()) : null, numerosOv: esDespacho() ? ovChips.lista() : [], numerosOrden: esDespacho() && opcOrd.abierto() ? ordChips.lista() : [],
                 transporte: esDespacho() ? transpSel.value : '',
-                empresaTransportista: esDespacho() ? (transpSel.value === 'CONTRATADO' && opcEtD.abierto() ? etD.nombre() : '') : p && opcTransp.abierto() ? etP.nombre() : '',
+                empresaTransportista: esDespacho() ? (transpSel.value === 'CONTRATADO' && opcEtD.abierto() ? etD.nombre() : transpSel.value === 'OTRO' ? otroTransp.value : '') : p && opcTransp.abierto() ? etP.nombre() : '',
                 empresaTransportistaRuc: esDespacho() ? (transpSel.value === 'CONTRATADO' && opcEtD.abierto() ? etD.ruc() : '') : p && opcTransp.abierto() ? etP.ruc() : '',
                 empresa: empresa.value, responsableId: resp.id, responsable: resp.nombre,
                 motivoId: c || p ? null : (motivo.value ? Number(motivo.value) : null),
@@ -702,8 +729,9 @@ var SOL = (function () {
                 if (!d.empresasIds.length) return 'Elija al menos una empresa del grupo que recibe la entrega.';
                 if (esDespacho()) {
                     if (d.sinOf) { if (d.descripcionDespacho.trim().length < 3) return 'Describa qué se despacha (el despacho es sin OF).'; }
-                    else if (!d.numerosOf.length) return 'Indique el número de la OF del despacho (al menos una), o marque «Despacho sin OF».';
+                    else if (!d.numerosOf.length && !d.numerosOv.length) return 'Indique al menos un número de OF o de OV del despacho.';
                     if (!d.transporte) return 'Elija el transporte del despacho.';
+                    if (d.transporte === 'OTRO' && otroTransp.value.trim().length < 3) return 'Indique el detalle del transporte (opción «Otro»).';
                     if (d.transporte === 'CONTRATADO' && opcEtD.abierto()) { var eD = etD.validar(); if (eD) return eD; }
                 } else {
                     if (opcTransp.abierto()) { var eP = etP.validar(); if (eP) return eP; }
@@ -727,7 +755,6 @@ var SOL = (function () {
             if (c) {
                 if (!d.contactoNombre.trim()) return 'Indique el nombre del contacto de la empresa contratista.';
                 if (d.contactoTelefonos.replace(/\D/g, '').length < 6) return 'Indique al menos un teléfono de contacto.';
-                if (!d.contactoCorreos.trim()) return 'Indique al menos un correo de contacto.';
             }
             if (d.cochera && d.placa.length < 5) return 'Indique la placa del vehículo (de 5 a 8 letras o números).';
             return '';
@@ -743,7 +770,7 @@ var SOL = (function () {
         var tipo = el('select'); op.tiposDoc.forEach(function (t) { tipo.appendChild(el('option', { value: String(t.id), text: t.texto })); });
         tipo.value = String(ini.tipoDocId || (op.tiposDoc[0] && op.tiposDoc[0].id) || '');
         var doc = texto(ini.doc, 20, 'Número de documento');
-        var ap = texto(ini.apellidoPaterno, 100), am = texto(ini.apellidoMaterno, 100), nom = texto(ini.nombres, 200);
+        var ap = mayus(texto(ini.apellidoPaterno, 100)), am = mayus(texto(ini.apellidoMaterno, 100)), nom = mayus(texto(ini.nombres, 200));   // D-286
         var nota = el('p', { class: 'field-h' });
         var hallada = null;
         var auto = false; // true cuando los nombres vinieron de una persona ya registrada
@@ -960,6 +987,6 @@ var SOL = (function () {
         return { nodo: nodo, recargar: cargar };
     }
 
-    return { chipsCorreo: chipsCorreo, fechaVisita: fechaVisita, celdaHorario: celdaHorario, panelCorreos: panelCorreos, reenviarCorreo: reenviarCorreo, notaCorreo: notaCorreo, chipTipo: chipTipo, chipEmpresa: chipEmpresa, personasLista: personasLista, textoHoras: textoHoras, selectorDias: selectorDias, nombreDia: nombreDia, transportistasNodo: transportistasNodo, filtroTipos: filtroTipos, el: el, chipEstado: chipEstado, chipAtraso: chipAtraso, chipFranja: chipFranja, estadoNodo: estadoNodo, avisoPlazo: avisoPlazo, chipPersona: chipPersona, textoIngreso: textoIngreso, hoy: hoy, fechaLarga: fechaLarga, campo: campo, fila: fila, w: w, opcional: opcional,
+    return { mayus: mayus, chipsCorreo: chipsCorreo, fechaVisita: fechaVisita, celdaHorario: celdaHorario, panelCorreos: panelCorreos, reenviarCorreo: reenviarCorreo, notaCorreo: notaCorreo, chipTipo: chipTipo, chipEmpresa: chipEmpresa, personasLista: personasLista, textoHoras: textoHoras, selectorDias: selectorDias, nombreDia: nombreDia, transportistasNodo: transportistasNodo, filtroTipos: filtroTipos, el: el, chipEstado: chipEstado, chipAtraso: chipAtraso, chipFranja: chipFranja, estadoNodo: estadoNodo, avisoPlazo: avisoPlazo, chipPersona: chipPersona, textoIngreso: textoIngreso, hoy: hoy, fechaLarga: fechaLarga, campo: campo, fila: fila, w: w, opcional: opcional,
              errores: errores, esEntrega: esEntrega, filasEntrega: filasEntrega, cargarOpciones: cargarOpciones, placaObligatoria: function () { return placaObl; }, formDatos: formDatos, formPersona: formPersona };
 })();

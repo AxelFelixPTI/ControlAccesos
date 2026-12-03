@@ -274,7 +274,7 @@ BEGIN
           FROM "Catalogo_Zona_Acceso" Z
          WHERE lv_listaZ LIKE '%,' || CAST(Z."ID_Catalogo_Zona_Acceso" AS VARCHAR) || ',%';
 
-        lv_detalle := CASE WHEN lv_prov = 'Y' THEN NULL WHEN lv_tcod = 'CONTRATISTA' OR lv_otro = 'Y' THEN TRIM("HV_Motivo_Detalle") ELSE NULL END;
+        lv_detalle := CASE WHEN lv_prov = 'Y' THEN NULL WHEN lv_tcod = 'CONTRATISTA' THEN TRIM("HV_Motivo_Detalle") WHEN lv_otro = 'Y' THEN UPPER(TRIM("HV_Motivo_Detalle")) ELSE NULL END;   -- D-286: el detalle de «Otro» va en mayúsculas; las actividades del contratista (texto largo) no
 
         INSERT INTO "CAF_Solicitud" ("ID_Catalogo_Sede","ID_Catalogo_Tipo_Acceso","ID_Usuario_Solicitante","ID_Personal_Responsable",
                                      "Fecha_Hora_Prevista","Empresa_Visitante","ID_Catalogo_Motivo_Visita","Motivo_Detalle","Observaciones",
@@ -282,10 +282,10 @@ BEGIN
                                      "Requiere_Cochera","Placa_Vehiculo","Area_Detalle","Contacto_Nombre","Contacto_Telefonos","Contacto_Correos",
                                      "ID_Catalogo_Empresa_Grupo_Destino","Proveedor_RUC","Proveedor_Direccion","Vehiculo_Marca","Licencia_Conducir","UsuarioID_Create")
         VALUES ("HV_ID_Catalogo_Sede", "HV_ID_Catalogo_Tipo_Acceso", "HV_UsuarioID", CASE WHEN lv_prov = 'Y' THEN NULL ELSE "HV_ID_Personal_Responsable" END,
-                "HV_Fecha_Hora_Prevista", TRIM("HV_Empresa_Visitante"), lv_motid, lv_detalle, NULLIF(TRIM("HV_Observaciones"), ''),
+                "HV_Fecha_Hora_Prevista", UPPER(TRIM("HV_Empresa_Visitante")), lv_motid, lv_detalle, NULLIF(TRIM("HV_Observaciones"), ''),
                 lv_sctr, lv_epp, 'PENDIENTE', 1, CURRENT_TIMESTAMP, "HV_ID_Solicitud_Origen",
-                lv_coch, lv_placa, CASE WHEN lv_prov = 'Y' THEN NULL ELSE NULLIF(TRIM("HV_Area_Detalle"), '') END,
-                NULLIF(TRIM("HV_Contacto_Nombre"), ''),   -- proveedor: responsable de la entrega (D-223)
+                lv_coch, lv_placa, CASE WHEN lv_prov = 'Y' THEN NULL ELSE NULLIF(UPPER(TRIM("HV_Area_Detalle")), '') END,
+                NULLIF(UPPER(TRIM("HV_Contacto_Nombre")), ''),   -- D-286: mayúsculas   -- proveedor: responsable de la entrega (D-223)
                 NULLIF(TRIM("HV_Contacto_Telefonos"), ''), CASE WHEN lv_prov = 'Y' THEN NULL ELSE NULLIF(TRIM("HV_Contacto_Correos"), '') END,
                 CASE WHEN lv_prov = 'Y' THEN "HV_ID_Empresa_Destino" ELSE NULL END, CASE WHEN lv_prov = 'Y' THEN TRIM("HV_Proveedor_RUC") ELSE NULL END,
                 CASE WHEN lv_prov = 'Y' THEN NULLIF(TRIM("HV_Proveedor_Direccion"), '') ELSE NULL END,
@@ -332,17 +332,17 @@ BEGIN
             CALL "ERP_CAF_CORREO_ENCOLAR"('SOLICITUD_NUEVA', lv_id, lv_dest,
                  "ERP_CAF_FN_COPIA_CORREO"(lv_id, 'Y', 'N', 'N', 'Y'),
                  -- Asunto del hilo (D-179): queda guardado y se usa en todos los correos de la solicitud aunque luego cambie la empresa
-                 'Solicitud ' || lv_codsol || ' · ' || TRIM("HV_Empresa_Visitante"),
+                 'Solicitud ' || lv_codsol || ' · ' || UPPER(TRIM("HV_Empresa_Visitante")),
                  CASE WHEN lv_prov = 'Y'
                       THEN CASE WHEN lv_tcod = 'DESPACHO' THEN 'Se registró una solicitud de despacho (salida de productos) y está por aprobar: '
                                 ELSE 'Se registró una solicitud de ingreso de proveedor de abastecimiento y está por aprobar: ' END || lv_cntP || ' persona(s) de '
-                           || TRIM("HV_Empresa_Visitante") || ', entrega prevista el ' || TO_CHAR("HV_Fecha_Hora_Prevista", 'DD/MM/YYYY HH24:MI')
+                           || UPPER(TRIM("HV_Empresa_Visitante")) || ', entrega prevista el ' || TO_CHAR("HV_Fecha_Hora_Prevista", 'DD/MM/YYYY HH24:MI')
                            || CASE WHEN lv_placa IS NULL THEN '.' ELSE ' (placa ' || lv_placa || ').' END
                       WHEN lv_tcod = 'CONTRATISTA'
                       THEN 'Se registró una solicitud de ingreso de contratista y está por aprobar: ' || lv_cntP || ' persona(s) de '
-                           || TRIM("HV_Empresa_Visitante") || ', servicio previsto el ' || TO_CHAR("HV_Fecha_Hora_Prevista", 'DD/MM/YYYY HH24:MI') || '.'
+                           || UPPER(TRIM("HV_Empresa_Visitante")) || ', servicio previsto el ' || TO_CHAR("HV_Fecha_Hora_Prevista", 'DD/MM/YYYY HH24:MI') || '.'
                       ELSE 'Se registró una nueva solicitud de acceso y está por aprobar: ' || lv_cntP || ' persona(s) de '
-                           || TRIM("HV_Empresa_Visitante") || ', visita prevista el ' || TO_CHAR("HV_Fecha_Hora_Prevista", 'DD/MM/YYYY HH24:MI') || '.'
+                           || UPPER(TRIM("HV_Empresa_Visitante")) || ', visita prevista el ' || TO_CHAR("HV_Fecha_Hora_Prevista", 'DD/MM/YYYY HH24:MI') || '.'
                  END
                  || CASE WHEN lv_coch = 'Y' THEN ' Requiere cochera (placa ' || lv_placa || ').' ELSE '' END,
                  "HV_UsuarioID", lv_c, lv_m);
@@ -605,13 +605,13 @@ BEGIN
         END IF;
 
         -- ¿Cambió algo que obligue a volver a aprobar?
-        lv_detalle := CASE WHEN lv_prov = 'Y' THEN NULL WHEN lv_tcod = 'CONTRATISTA' OR lv_otro = 'Y' THEN TRIM("HV_Motivo_Detalle") ELSE NULL END;
+        lv_detalle := CASE WHEN lv_prov = 'Y' THEN NULL WHEN lv_tcod = 'CONTRATISTA' THEN TRIM("HV_Motivo_Detalle") WHEN lv_otro = 'Y' THEN UPPER(TRIM("HV_Motivo_Detalle")) ELSE NULL END;   -- D-286: el detalle de «Otro» va en mayúsculas; las actividades del contratista (texto largo) no
         IF "HV_Fecha_Hora_Prevista" <> lv_fecha THEN
             lv_cambia := 'Y';
             lv_desc := lv_desc || 'Visita ' || TO_CHAR(lv_fecha, 'DD/MM/YYYY HH24:MI') || ' → ' || TO_CHAR("HV_Fecha_Hora_Prevista", 'DD/MM/YYYY HH24:MI') || '. ';
         END IF;
-        IF TRIM("HV_Empresa_Visitante") <> lv_emp THEN
-            lv_cambia := 'Y'; lv_desc := lv_desc || 'Empresa: ' || lv_emp || ' → ' || TRIM("HV_Empresa_Visitante") || '. ';
+        IF UPPER(TRIM("HV_Empresa_Visitante")) <> UPPER(lv_emp) THEN   -- D-286: pasar a mayúsculas un dato antiguo no cuenta como cambio
+            lv_cambia := 'Y'; lv_desc := lv_desc || 'Empresa: ' || lv_emp || ' → ' || UPPER(TRIM("HV_Empresa_Visitante")) || '. ';
         END IF;
         IF lv_motid <> lv_mot OR COALESCE(lv_detalle, '') <> COALESCE(lv_det_old, '') THEN
             lv_cambia := 'Y'; lv_desc := lv_desc || CASE WHEN lv_tcod = 'CONTRATISTA' THEN 'Actividades modificadas. ' ELSE 'Motivo modificado. ' END;
@@ -675,13 +675,13 @@ BEGIN
          WHERE lv_listaZ LIKE '%,' || CAST(Z."ID_Catalogo_Zona_Acceso" AS VARCHAR) || ',%';
 
         UPDATE "CAF_Solicitud"
-           SET "Fecha_Hora_Prevista" = "HV_Fecha_Hora_Prevista", "Empresa_Visitante" = TRIM("HV_Empresa_Visitante"),
+           SET "Fecha_Hora_Prevista" = "HV_Fecha_Hora_Prevista", "Empresa_Visitante" = UPPER(TRIM("HV_Empresa_Visitante")),
                "ID_Personal_Responsable" = CASE WHEN lv_prov = 'Y' THEN NULL ELSE "HV_ID_Personal_Responsable" END, "ID_Catalogo_Motivo_Visita" = lv_motid,
                "Motivo_Detalle" = lv_detalle, "Observaciones" = NULLIF(TRIM("HV_Observaciones"), ''),
                "Exige_SCTR" = lv_sctr, "Exige_EPP" = lv_epp,
                "Requiere_Cochera" = lv_coch, "Placa_Vehiculo" = lv_placa,
-               "Area_Detalle" = CASE WHEN lv_prov = 'Y' THEN NULL ELSE NULLIF(TRIM("HV_Area_Detalle"), '') END,
-               "Contacto_Nombre" = NULLIF(TRIM("HV_Contacto_Nombre"), ''),
+               "Area_Detalle" = CASE WHEN lv_prov = 'Y' THEN NULL ELSE NULLIF(UPPER(TRIM("HV_Area_Detalle")), '') END,
+               "Contacto_Nombre" = NULLIF(UPPER(TRIM("HV_Contacto_Nombre")), ''),
                "Contacto_Telefonos" = NULLIF(TRIM("HV_Contacto_Telefonos"), ''),
                "Contacto_Correos" = CASE WHEN lv_prov = 'Y' THEN NULL ELSE NULLIF(TRIM("HV_Contacto_Correos"), '') END,
                "ID_Catalogo_Empresa_Grupo_Destino" = CASE WHEN lv_prov = 'Y' THEN "HV_ID_Empresa_Destino" ELSE NULL END,

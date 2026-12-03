@@ -368,7 +368,7 @@ BEGIN
             ('DS20', 0,16.5,'E,S','P',NULL,                    NULL,NULL,'N','OF-5121',                                'PEND','-',         'Cementos del Pacifico'),
             -- ---- programadas
             ('DS21', 1,10.0,'P',  'A',NULL,                    NULL,NULL,'N','OF-5122',                                'APR','PROG',       'Colegio San Martin'),
-            ('DS22', 2, 9.0,'E',  'P',NULL,                    NULL,NULL,'Y','Equipos de prueba para el cliente',     'APR','PROG',       'Taller Mecanico Lima'),
+            ('DS22', 2, 9.0,'P',  'A',NULL,                    NULL,NULL,'Y','Equipos de prueba para el cliente',     'APR','PROG',       'Taller Mecanico Lima'),
             ('DS23', 3,11.0,'S',  'C','Logistica Andina SAC',  '20999000003',NULL,'N','OF-5123',                       'PEND','-',         'Planta de Aguas del Sur'),
             ('DS24', 4,14.0,'A',  'A',NULL,                    NULL,NULL,'N','OF-5124',                                'CANC','-',         'Municipalidad de Surco'),
             ('DS25', 5, 9.0,'P',  'A',NULL,                    NULL,NULL,'N','OF-5125',                                'OBS','-',          'Aeropuerto Regional'),

@@ -44,6 +44,7 @@
         CAMPOS_T.forEach(function (c) {
             if (c[0] === 'placa') return;
             ins[c[0]] = el('input', { type: 'text', maxlength: String(c[2]) });
+            if (c[0] === 'nombre') SOL.mayus(ins[c[0]]);   // D-286: nombre o razón social del transportista en mayúsculas
             mas.appendChild(SOL.w(c[0] === 'nombre' || c[0] === 'direccion' ? 'f-l' : 'f-s', SOL.campo(c[1], ins[c[0]], null)));
         });
         var opc = SOL.opcional('Más datos del vehículo y de la empresa transportista', mas, false, function () { Object.keys(ins).forEach(function (k) { ins[k].value = ''; }); });
@@ -136,17 +137,17 @@
         var filas = [['Tipo de ingreso', v.tipoTexto], ['Sede', sede.texto], (c && v.dias && v.dias.length) ? ['Días de trabajo (' + v.dias.length + ')', v.dias.map(function (f) { return SOL.fechaLarga(f); }).join(', ') + ' · ' + SOL.textoHoras(v.horaDesde, v.horaHasta)] : [c ? 'Servicio' : p ? 'Entrega' : 'Visita', SOL.fechaLarga(v.fecha) + ' · ' + v.hora + (p && v.horaHasta ? ' – ' + v.horaHasta + ' (estimada)' : '')], [c ? 'Empresa contratista' : p ? 'Empresa proveedora' : 'Empresa', v.empresa]];
         if (p) {
             if (desp) {
-                var NT = { SERVICIO_APP: 'Servicio de transporte por aplicación (' + (op.servicioAppNombre || 'Cabify') + ')', PROPIO_CLIENTE: 'Transporte propio de cliente', CONTRATADO: 'Transporte contratado' };
-                filas.push(['Cliente', v.empresa], v.sinOf ? ['Despacho sin OF', v.descripcionDespacho] : ['N.º de OF', (v.numerosOf || []).join(', ')]);
+                var NT = { SERVICIO_APP: 'Servicio de transporte por aplicación (' + (op.servicioAppNombre || 'Cabify') + ')', PROPIO_CLIENTE: 'Transporte propio de cliente', CONTRATADO: 'Transporte contratado', OTRO: 'Otro' };
+                filas.push(['Cliente', v.empresa], v.sinOf ? ['Despacho sin OF', v.descripcionDespacho] : ['N.º de OF', (v.numerosOf || []).join(', ') || '—']);
                 if ((v.numerosOv || []).length) filas.push(['N.º de OV', v.numerosOv.join(', ')]);
                 if ((v.numerosOrden || []).length) filas.push(['N.º de orden', v.numerosOrden.join(', ')]);
-                filas.push(['Transporte', (NT[v.transporte] || v.transporte) + (v.empresaTransportista ? ' · ' + v.empresaTransportista + ' (RUC ' + v.empresaTransportistaRuc + ')' : '')], ['Empresa(s) que despachan', v.empresaDestino]);
+                filas.push(['Transporte', (NT[v.transporte] || v.transporte) + (v.empresaTransportista ? ' · ' + v.empresaTransportista + (v.empresaTransportistaRuc ? ' (RUC ' + v.empresaTransportistaRuc + ')' : '') : '')], ['Empresa(s) que despachan', v.empresaDestino]);
             } else filas.push(['N.º de OC', (v.numerosOc || []).join(', ')], ['Transporte', v.empresaTransportista ? v.empresaTransportista + ' (RUC ' + v.empresaTransportistaRuc + ')' : 'El mismo proveedor'], ['Empresa(s) receptora(s)', v.empresaDestino]);
             if (v.contactoNombre) filas.push([desp ? 'Contacto responsable del despacho' : 'Contacto responsable de la entrega', v.contactoNombre + ' · ' + v.contactoTelefonos.split(';').join(', ')]);
             if (v.contactoCorreos) filas.push(['Correo del responsable', v.contactoCorreos]);
         }
         else if (c) filas.push(['Actividad(es)', v.motivoDetalle], ['Área de trabajo', zonas + (v.areaDetalle ? ' — ' + v.areaDetalle : '')],
-            ['Contacto', v.contactoNombre + ' · ' + v.contactoTelefonos], ['Correos de contacto', v.contactoCorreos]);
+            ['Contacto', v.contactoNombre + ' · ' + v.contactoTelefonos], ['Correos de contacto', v.contactoCorreos || '—']);
         else filas.push(['Motivo', motivo + (v.motivoDetalle ? ' — ' + v.motivoDetalle : '')], ['Zonas', zonas]);
         if (!p && (v.responsable || !c)) filas.push([c ? 'Responsable designado del área usuaria' : 'Responsable de atención', v.responsable]);
         if (v.cochera) filas.push(['Cochera', 'Sí · placa ' + v.placa]);

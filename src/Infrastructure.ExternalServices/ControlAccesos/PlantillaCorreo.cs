@@ -146,7 +146,7 @@ public static class PlantillaCorreo
         }
         if (!vig) { datos.Insert(1, ("Estado", EtiquetaEstado(d.Estado))); datos.Add(("Personas", Resumen(d))); }
         if (contratista && !string.IsNullOrWhiteSpace(d.Contacto_Nombre))
-            datos.Add(("Contacto", $"{d.Contacto_Nombre} · {d.Contacto_Telefonos} · {d.Contacto_Correos}"));
+            datos.Add(("Contacto", ContactoEntrega(d)));   // D-286: el correo del contratista es opcional (no deja un « · » colgado)
         if (d.Requiere_Cochera) datos.Add(("Cochera", $"Sí · placa {d.Placa_Vehiculo}"));
         var requisitos = new List<string>();
         if (d.Exige_SCTR) requisitos.Add("SCTR");

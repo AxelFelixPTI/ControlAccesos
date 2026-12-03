@@ -107,8 +107,8 @@ BEGIN
         END IF;
 
         INSERT INTO "CAF_Persona_Externa" ("ID_Catalogo_Tipo_Documento","Numero_Documento","Apellido_Paterno","Apellido_Materno","Nombres","UsuarioID_Create")
-        VALUES ("HV_ID_Catalogo_Tipo_Documento", TRIM("HV_Numero_Documento"), TRIM("HV_Apellido_Paterno"),
-                NULLIF(TRIM("HV_Apellido_Materno"),''), TRIM("HV_Nombres"), "HV_UsuarioID_Create")
+        VALUES ("HV_ID_Catalogo_Tipo_Documento", TRIM("HV_Numero_Documento"), UPPER(TRIM("HV_Apellido_Paterno")),
+                NULLIF(UPPER(TRIM("HV_Apellido_Materno")),''), UPPER(TRIM("HV_Nombres")), "HV_UsuarioID_Create")   -- D-286: mayúsculas
         RETURNING "ID_Persona_Externa" INTO "HV_ID_Persona_Externa_Result";
 
         "HV_Codigo_Resp" := 100;
@@ -211,8 +211,8 @@ BEGIN
 
         UPDATE "CAF_Persona_Externa"
            SET "ID_Catalogo_Tipo_Documento" = "HV_ID_Catalogo_Tipo_Documento", "Numero_Documento" = TRIM("HV_Numero_Documento"),
-               "Apellido_Paterno" = TRIM("HV_Apellido_Paterno"), "Apellido_Materno" = NULLIF(TRIM("HV_Apellido_Materno"),''),
-               "Nombres" = TRIM("HV_Nombres"), "UsuarioID_Update" = "HV_UsuarioID", "UpdateDate" = CURRENT_TIMESTAMP
+               "Apellido_Paterno" = UPPER(TRIM("HV_Apellido_Paterno")), "Apellido_Materno" = NULLIF(UPPER(TRIM("HV_Apellido_Materno")),''),
+               "Nombres" = UPPER(TRIM("HV_Nombres")), "UsuarioID_Update" = "HV_UsuarioID", "UpdateDate" = CURRENT_TIMESTAMP
          WHERE "ID_Persona_Externa" = "HV_ID_Persona_Externa";
 
         "HV_Codigo_Resp" := 100;

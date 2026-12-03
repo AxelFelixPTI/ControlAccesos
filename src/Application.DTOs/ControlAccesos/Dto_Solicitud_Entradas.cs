@@ -91,7 +91,7 @@ public sealed class Dto_Solicitud_Crear
     public string? Numeros_OF { get; set; }
     public string? Numeros_OV { get; set; }
     public string? Numeros_Orden { get; set; }
-    /// <summary>SERVICIO_APP | PROPIO_CLIENTE | CONTRATADO; vacío = el que corresponda a la empresa.</summary>
+    /// <summary>SERVICIO_APP | PROPIO_CLIENTE | CONTRATADO | OTRO (el detalle va en Empresa_Transportista); vacío = el que corresponda a la empresa.</summary>
     public string? Despacho_Transporte { get; set; }
     /// <summary>Empresas del grupo que despachan (la primera es la principal).</summary>
     public List<long> IDs_Empresas { get; set; } = new();

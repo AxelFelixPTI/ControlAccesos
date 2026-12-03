@@ -326,7 +326,7 @@ BEGIN
             UPDATE "CAF_Solicitud_Transportista" SET "Eliminado" = 'Y', "UsuarioID_Update" = "HV_UsuarioID", "UpdateDate" = CURRENT_TIMESTAMP
              WHERE "ID_Solicitud_Persona" = lv_sp AND "Eliminado" = 'N';
             INSERT INTO "CAF_Solicitud_Transportista" ("ID_Solicitud","ID_Solicitud_Persona","Ruc","Nombre","Direccion","Placa","Marca","Licencia","UsuarioID_Create")
-            VALUES ("HV_ID_Solicitud", lv_sp, NULLIF(TRIM("HV_Trans_Ruc"), ''), NULLIF(TRIM("HV_Trans_Nombre"), ''), NULLIF(TRIM("HV_Trans_Direccion"), ''),
+            VALUES ("HV_ID_Solicitud", lv_sp, NULLIF(TRIM("HV_Trans_Ruc"), ''), NULLIF(UPPER(TRIM("HV_Trans_Nombre")), ''), NULLIF(TRIM("HV_Trans_Direccion"), ''),
                     "ERP_CAF_FN_PLACA_NORMALIZAR"("HV_Trans_Placa"), NULLIF(TRIM("HV_Trans_Marca"), ''), NULLIF(TRIM("HV_Trans_Licencia"), ''), "HV_UsuarioID");
         END IF;
 
@@ -943,9 +943,9 @@ BEGIN
         IF LENGTH(lv_sus) > 300 THEN
             "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'El sustento no puede pasar de 300 caracteres.'; RETURN;
         END IF;
-        lv_ap := TRIM(COALESCE("HV_Apellido_Paterno", ''));
-        lv_am := NULLIF(TRIM(COALESCE("HV_Apellido_Materno", '')), '');
-        lv_no := TRIM(COALESCE("HV_Nombres", ''));
+        lv_ap := UPPER(TRIM(COALESCE("HV_Apellido_Paterno", '')));   -- D-286: mayúsculas
+        lv_am := NULLIF(UPPER(TRIM(COALESCE("HV_Apellido_Materno", ''))), '');
+        lv_no := UPPER(TRIM(COALESCE("HV_Nombres", '')));
         IF LENGTH(lv_ap) = 0 OR LENGTH(lv_no) = 0 THEN
             "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'Apellido paterno y nombres son obligatorios.'; RETURN;
         END IF;

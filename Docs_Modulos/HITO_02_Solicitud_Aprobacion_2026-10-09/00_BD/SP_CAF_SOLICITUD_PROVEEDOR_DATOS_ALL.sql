@@ -216,7 +216,7 @@ BEGIN
 
         UPDATE "CAF_Solicitud"
            SET "Numeros_OC"            = "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OC"),
-               "Empresa_Transportista" = NULLIF(TRIM("HV_Empresa_Transportista"), ''),
+               "Empresa_Transportista" = NULLIF(UPPER(TRIM("HV_Empresa_Transportista")), ''),
                "Hora_Hasta_Prevista"   = CASE WHEN NULLIF(TRIM(COALESCE("HV_Hora_Hasta", '')), '') IS NULL THEN NULL ELSE CAST(TRIM("HV_Hora_Hasta") AS TIME) END,
                "Contacto_Correos"      = NULLIF(TRIM("HV_Contacto_Correos"), ''),
                "Contacto_Telefonos"    = "ERP_CAF_FN_TELEFONOS_NORMALIZAR"("Contacto_Telefonos"),

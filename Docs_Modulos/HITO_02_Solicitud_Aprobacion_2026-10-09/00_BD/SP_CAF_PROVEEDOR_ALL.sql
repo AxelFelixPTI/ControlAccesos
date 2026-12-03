@@ -958,6 +958,9 @@ BEGIN
         IF "HV_Clave" = 'PLACA_OBLIGATORIA' AND COALESCE("HV_Valor", '') NOT IN ('Y','N') THEN
             "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'La placa obligatoria debe ser Y o N.'; RETURN;
         END IF;
+        IF "HV_Clave" LIKE 'DESPACHO_SIN_OF:%' AND COALESCE("HV_Valor", '') NOT IN ('Y','N') THEN   -- D-286
+            "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'El permiso de despacho sin OF debe ser Y o N.'; RETURN;
+        END IF;
         IF "HV_Clave" = 'ATENCIONES_SIMULTANEAS_EMPRESA' AND COALESCE("HV_Valor", '') !~ '^([1-9][0-9]?|SIN_LIMITE)$' THEN
             "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'Las atenciones simultáneas por empresa deben ser un número entero de 1 a 99 o SIN_LIMITE.'; RETURN;
         END IF;

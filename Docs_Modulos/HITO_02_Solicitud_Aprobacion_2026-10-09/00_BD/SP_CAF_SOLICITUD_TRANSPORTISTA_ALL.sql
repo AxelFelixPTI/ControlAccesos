@@ -134,7 +134,7 @@ BEGIN
         lv_reg   := lv_regs[1];
         lv_p_id  := CAST(SPLIT_PART(lv_reg, CHR(31), 1) AS BIGINT);
         lv_p_ruc := NULLIF(TRIM(SPLIT_PART(lv_reg, CHR(31), 2)), '');
-        lv_p_nom := NULLIF(TRIM(SPLIT_PART(lv_reg, CHR(31), 3)), '');
+        lv_p_nom := NULLIF(UPPER(TRIM(SPLIT_PART(lv_reg, CHR(31), 3))), '');   -- D-286: mayúsculas
         lv_p_dir := NULLIF(TRIM(SPLIT_PART(lv_reg, CHR(31), 4)), '');
         lv_p_pla := NULLIF(TRIM(SPLIT_PART(lv_reg, CHR(31), 5)), '');
         lv_p_mar := NULLIF(TRIM(SPLIT_PART(lv_reg, CHR(31), 6)), '');
@@ -151,7 +151,7 @@ BEGIN
         -- D-237: OC, empresa transportista, franja informativa y correos del responsable (ya validados arriba)
         UPDATE "CAF_Solicitud"
            SET "Numeros_OC"            = "ERP_CAF_FN_OC_NORMALIZAR"("HV_Numeros_OC"),
-               "Empresa_Transportista" = NULLIF(TRIM("HV_Empresa_Transportista"), ''),
+               "Empresa_Transportista" = NULLIF(UPPER(TRIM("HV_Empresa_Transportista")), ''),
                "Hora_Hasta_Prevista"   = CASE WHEN NULLIF(TRIM(COALESCE("HV_Hora_Hasta", '')), '') IS NULL THEN NULL ELSE CAST(TRIM("HV_Hora_Hasta") AS TIME) END,
                "Contacto_Correos"      = NULLIF(TRIM("HV_Contacto_Correos"), '')
          WHERE "ID_Solicitud" = "HV_ID_Solicitud_Result";

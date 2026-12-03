@@ -39,9 +39,11 @@ public sealed class Dto_Despacho_Config
     public long ID_Catalogo_Empresa_Grupo { get; set; }
     public string Codigo { get; set; } = string.Empty;
     public string Descripcion { get; set; } = string.Empty;
-    /// <summary>Lista separada por «;»: SERVICIO_APP, PROPIO_CLIENTE, CONTRATADO.</summary>
+    /// <summary>Lista separada por «;»: SERVICIO_APP, PROPIO_CLIENTE, CONTRATADO, OTRO.</summary>
     public string Transportes_Permitidos { get; set; } = string.Empty;
     public string Transporte_Predeterminado { get; set; } = string.Empty;
     /// <summary>Y si solo hay un transporte permitido (queda fijo).</summary>
     public string Es_Fijo { get; set; } = "N";
+    /// <summary>D-286: Y si la empresa permite despachos sin OF (parámetro DESPACHO_SIN_OF:&lt;código&gt;).</summary>
+    public string Permite_Sin_OF { get; set; } = "N";
 }

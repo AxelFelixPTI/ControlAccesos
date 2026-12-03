@@ -184,3 +184,6 @@ Vista Día por defecto; «Atención culminada»; filtros rápidos fijos por rol 
 
 ## Alias de correo (D-282, 2026-11-29)
 `CAF_Correo_Alias` + `ERP_CAF_CORREO_ALIAS_*`; `AliasCorreoController` (Listar/Guardar/Eliminar), pantalla `js/personalizacion/alias.js`; `chipsCorreo` (comun.js, ahora exportado como `SOL.chipsCorreo`) ofrece los alias del usuario y expande al elegir. Menú «Personalización». Ver D-282, P-186.
+
+## Reglas del formulario (D-286, 2026-12-02)
+Script 52 (CHECK con OTRO, `OTRO` en configuración, parámetros `DESPACHO_SIN_OF:<codigo>`). SP: `UPPER(TRIM)` en `SP_CAF_SOLICITUD_ALL` (empresa, contacto, área, detalle «Otro»), despacho y transportista; `ERP_CAF_FN_DESPACHO_SIN_OF_PERMITIDO`; `ERP_CAF_FN_DESPACHO_TRANSPORTES` agrega OTRO aparte; `ERP_CAF_DESPACHO_CONFIG_LISTAR` + `Permite_Sin_OF`. .NET: `Dto_Despacho_Config.Permite_Sin_OF`, `despachoConfig[].sinOf` en `SolicitudesController`/`ParametrosController`; `PlantillaCorreo` usa `ContactoEntrega` para el contratista. Web: `mayus()`, OF+OV visibles, `sinOfPermitido()`, `otroTransp`, correo del contratista opcional, `parametros.js` (fila «Despacho sin OF · empresa»). Siguiente: D-287 (tabla `CAF_Solicitud_Documento`).

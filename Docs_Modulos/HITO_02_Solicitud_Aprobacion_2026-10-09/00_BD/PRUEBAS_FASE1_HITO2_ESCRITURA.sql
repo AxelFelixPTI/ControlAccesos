@@ -181,7 +181,7 @@ BEGIN
 
     CALL "ERP_CAF_SOLICITUD_CREAR"(v_ves, v_ext, v_per, v_fut, 'Otra S.A.C.', v_mot_otro, 'Entrega de planos', NULL, v_z_adm::TEXT, v_e4::TEXT, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, v_u_sol, v_a, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Crear: con motivo «Otro» y su detalle', '100', v_cod::TEXT, v_msg);
-    PERFORM pg_temp.chk('Crear: guarda el detalle del motivo', 'Entrega de planos', pg_temp.q('SELECT "Motivo_Detalle" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_a), '');
+    PERFORM pg_temp.chk('Crear: guarda el detalle del motivo (en mayúsculas)', 'ENTREGA DE PLANOS', pg_temp.q('SELECT "Motivo_Detalle" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_a), '');
     PERFORM pg_temp.chk('Crear: zona administrativa no exige SCTR', 'NN', pg_temp.q('SELECT "Exige_SCTR" || "Exige_EPP" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_a), '');
 
     v_p1 := pg_temp.sp(v_s1, v_e1); v_p2 := pg_temp.sp(v_s1, v_e2); v_p3 := pg_temp.sp(v_s1, v_e3);
@@ -239,7 +239,7 @@ BEGIN
     PERFORM pg_temp.chk('Hilo: el aviso de solicitud nueva guarda el asunto «Solicitud código · empresa»', '1', pg_temp.q('SELECT COUNT(*) FROM "CAF_Correo_Pendiente" C JOIN "CAF_Solicitud" S ON S."ID_Solicitud" = C."ID_Solicitud" WHERE C."ID_Solicitud" = ' || v_s1 || ' AND C."Tipo" = ''SOLICITUD_NUEVA'' AND C."Asunto" = ''Solicitud '' || S."Codigo" || '' · '' || S."Empresa_Visitante"'), '');
     PERFORM pg_temp.chk('Hilo: la plantilla recibe ese asunto', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_CORREO_SOLICITUD_DATOS"(0, ' || v_s1 || ') D WHERE D."Asunto_Hilo" = ''Solicitud '' || D."Codigo" || '' · '' || D."Empresa_Visitante"'), '');
     UPDATE "CAF_Solicitud" SET "Empresa_Visitante" = 'Empresa Renombrada S.A.C.' WHERE "ID_Solicitud" = v_s1;
-    PERFORM pg_temp.chk('Hilo: si luego cambia la empresa, el asunto del hilo NO cambia', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_CORREO_SOLICITUD_DATOS"(0, ' || v_s1 || ') D WHERE D."Asunto_Hilo" = ''Solicitud '' || D."Codigo" || '' · Energía Verde S.A.C.'' AND D."Empresa_Visitante" = ''Empresa Renombrada S.A.C.'''), '');
+    PERFORM pg_temp.chk('Hilo: si luego cambia la empresa, el asunto del hilo NO cambia', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_CORREO_SOLICITUD_DATOS"(0, ' || v_s1 || ') D WHERE D."Asunto_Hilo" = ''Solicitud '' || D."Codigo" || '' · ENERGÍA VERDE S.A.C.'' AND D."Empresa_Visitante" = ''Empresa Renombrada S.A.C.'''), '');
     UPDATE "CAF_Solicitud" SET "Empresa_Visitante" = 'Energía Verde S.A.C.' WHERE "ID_Solicitud" = v_s1;
     PERFORM pg_temp.chk('Hilo: el aviso nuevo se responde a quien creó la solicitud (solicitante)', 'carlos@ejemplo.pe', pg_temp.q('SELECT "Responder_A" FROM "ERP_CAF_CORREO_PENDIENTES_LISTAR"(0, 100) WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Tipo" = ''SOLICITUD_NUEVA'''), '');
     PERFORM pg_temp.chk('Hilo: el aviso de una decisión se responde al Coordinador que decidió', 'roberto@ejemplo.pe', pg_temp.q('SELECT DISTINCT "Responder_A" FROM "ERP_CAF_CORREO_PENDIENTES_LISTAR"(0, 100) WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Tipo" = ''SOLICITUD_DECISION'''), '');
@@ -351,7 +351,7 @@ BEGIN
     CALL "ERP_CAF_SOLICITUD_PERSONA_AGREGAR_EMERGENCIA"(v_s1, v_d, 'Llegó sin avisar', v_u_coo, 'N', NULL, NULL, NULL, NULL, NULL, NULL, v_p5, v_cod, v_msg);
     PERFORM pg_temp.chk('Emergencia agregar: el Coordinador agrega a quien llegó', '100', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Emergencia agregar: queda APROBADA al instante', 'APROBADA|AGREGADA_COORDINADOR', pg_temp.q('SELECT "Aprobacion" || ''|'' || "Origen" FROM "CAF_Solicitud_Persona" WHERE "ID_Solicitud_Persona" = ' || v_p5), 'resuelve el caso del teléfono');
-    PERFORM pg_temp.chk('Emergencia agregar: la bitácora guarda el sustento', 'Nueva Persona, Julia · Emergencia: Llegó sin avisar', pg_temp.q('SELECT "Detalle" FROM "CAF_Evento" WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Accion" = ''AGREGAR_EMERGENCIA'''), '');
+    PERFORM pg_temp.chk('Emergencia agregar: la bitácora guarda el sustento', 'NUEVA PERSONA, JULIA · Emergencia: Llegó sin avisar', pg_temp.q('SELECT "Detalle" FROM "CAF_Evento" WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Accion" = ''AGREGAR_EMERGENCIA'''), '');
     PERFORM pg_temp.chk('Emergencia agregar: avisa al solicitante y a Vigilancia', 'carlos@ejemplo.pe; maria@ejemplo.pe', pg_temp.q('SELECT "Destinatarios" FROM "CAF_Correo_Pendiente" WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Tipo" = ''SOLICITUD_CORRECCION'''), 'Para: solicitante + portería');
     PERFORM pg_temp.chk('Emergencia agregar: en copia el Coordinador y los correos del asistente', 'roberto@ejemplo.pe; almacen@ejemplo.pe; gerencia@ejemplo.pe', pg_temp.q('SELECT "Copia" FROM "CAF_Correo_Pendiente" WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Tipo" = ''SOLICITUD_CORRECCION'''), '');
     PERFORM pg_temp.chk('Emergencia agregar: el correo lleva el sustento', '1', pg_temp.q('SELECT COUNT(*) FROM "CAF_Correo_Pendiente" WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Tipo" = ''SOLICITUD_CORRECCION'' AND "Cuerpo" LIKE ''%Sustento: Llegó sin avisar%'''), '');
@@ -383,7 +383,7 @@ BEGIN
     PERFORM pg_temp.chk('Emergencia quitar: el Coordinador quita a una autorizada que no ingresó', '100', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Emergencia quitar: queda RETIRADA, no se borra', 'RETIRADA', pg_temp.q('SELECT "Aprobacion" FROM "CAF_Solicitud_Persona" WHERE "ID_Solicitud_Persona" = ' || v_p5), '');
     PERFORM pg_temp.chk('Emergencia quitar: sus decisiones dejan de ser vigentes', '0', pg_temp.q('SELECT COUNT(*) FROM "CAF_Solicitud_Decision" WHERE "ID_Solicitud_Persona" = ' || v_p5 || ' AND "Vigente" = ''Y'''), '');
-    PERFORM pg_temp.chk('Emergencia quitar: la bitácora guarda el sustento', 'Nueva Persona, Julia · Emergencia: Ya no viene', pg_temp.q('SELECT "Detalle" FROM "CAF_Evento" WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Accion" = ''RETIRAR_EMERGENCIA'''), '');
+    PERFORM pg_temp.chk('Emergencia quitar: la bitácora guarda el sustento', 'NUEVA PERSONA, JULIA · Emergencia: Ya no viene', pg_temp.q('SELECT "Detalle" FROM "CAF_Evento" WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Accion" = ''RETIRAR_EMERGENCIA'''), '');
     PERFORM pg_temp.chk('Emergencia quitar: avisa al solicitante y a Vigilancia', '2', pg_temp.q('SELECT COUNT(*) FROM "CAF_Correo_Pendiente" WHERE "ID_Solicitud" = ' || v_s1 || ' AND "Tipo" = ''SOLICITUD_CORRECCION'' AND "Destinatarios" = ''carlos@ejemplo.pe; maria@ejemplo.pe'''), 'uno al agregar y otro al quitar');
     PERFORM pg_temp.chk('Emergencia quitar: Vigilancia ya no la ve', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_SOLICITUD_VIGILANCIA_APROBADAS"(' || v_u_vig || ', ' || v_ves || ', NULL, NULL, ''julia'')'), '');
     CALL "ERP_CAF_SOLICITUD_PERSONA_RETIRAR_EMERGENCIA"(v_p5, 'Ya no viene', 'N', v_u_coo, v_cod, v_msg);
@@ -424,11 +424,11 @@ BEGIN
     CALL "ERP_CAF_SOLICITUD_PERSONA_CORREGIR_EMERGENCIA"(pg_temp.sp(v_a, v_e4), v_dni, 'Lima', 'Paz', 'Marta Elena', 'Error de digitación', v_u_coo, v_cod, v_msg);
     PERFORM pg_temp.chk('Emergencia corregir: el Coordinador corrige un nombre mal escrito', '100', v_cod::TEXT, v_msg);
     DELETE FROM "CAF_Solicitud_Operacion" WHERE "ID_Solicitud" = v_a;
-    PERFORM pg_temp.chk('Emergencia corregir: el nombre queda corregido', 'Marta Elena', pg_temp.q('SELECT "Nombres" FROM "CAF_Persona_Externa" WHERE "ID_Persona_Externa" = ' || v_e4), '');
+    PERFORM pg_temp.chk('Emergencia corregir: el nombre queda corregido', 'MARTA ELENA', pg_temp.q('SELECT "Nombres" FROM "CAF_Persona_Externa" WHERE "ID_Persona_Externa" = ' || v_e4), '');
     PERFORM pg_temp.chk('Emergencia corregir: el número de documento no cambia', '71000004', pg_temp.q('SELECT "Numero_Documento" FROM "CAF_Persona_Externa" WHERE "ID_Persona_Externa" = ' || v_e4), '');
     PERFORM pg_temp.chk('Emergencia corregir: sigue APROBADA (la aprobación no se reabre)', 'APROBADA|APROBADA', pg_temp.q('SELECT SO."Estado" || ''|'' || SP."Aprobacion" FROM "CAF_Solicitud" SO JOIN "CAF_Solicitud_Persona" SP ON SP."ID_Solicitud" = SO."ID_Solicitud" WHERE SP."ID_Solicitud_Persona" = ' || pg_temp.sp(v_a, v_e4)), '');
-    PERFORM pg_temp.chk('Emergencia corregir: la bitácora guarda el antes, el después y el sustento', '1', pg_temp.q('SELECT COUNT(*) FROM "CAF_Evento" WHERE "ID_Solicitud" = ' || v_a || ' AND "Accion" = ''CORREGIR_EMERGENCIA'' AND "Detalle" LIKE ''Antes: Lima Paz, Marta (%Ahora: Lima Paz, Marta Elena (%Emergencia: Error de digitación'''), '');
-    PERFORM pg_temp.chk('Emergencia corregir: avisa por correo con el antes y el ahora', '1', pg_temp.q('SELECT COUNT(*) FROM "CAF_Correo_Pendiente" WHERE "ID_Solicitud" = ' || v_a || ' AND "Tipo" = ''SOLICITUD_CORRECCION'' AND "Cuerpo" LIKE ''%Antes: Lima Paz, Marta (%Ahora: Lima Paz, Marta Elena (%Sustento: Error de digitación%'''), '');
+    PERFORM pg_temp.chk('Emergencia corregir: la bitácora guarda el antes, el después y el sustento', '1', pg_temp.q('SELECT COUNT(*) FROM "CAF_Evento" WHERE "ID_Solicitud" = ' || v_a || ' AND "Accion" = ''CORREGIR_EMERGENCIA'' AND "Detalle" LIKE ''Antes: LIMA PAZ, MARTA (%Ahora: LIMA PAZ, MARTA ELENA (%Emergencia: Error de digitación'''), '');
+    PERFORM pg_temp.chk('Emergencia corregir: avisa por correo con el antes y el ahora', '1', pg_temp.q('SELECT COUNT(*) FROM "CAF_Correo_Pendiente" WHERE "ID_Solicitud" = ' || v_a || ' AND "Tipo" = ''SOLICITUD_CORRECCION'' AND "Cuerpo" LIKE ''%Antes: LIMA PAZ, MARTA (%Ahora: LIMA PAZ, MARTA ELENA (%Sustento: Error de digitación%'''), '');
     PERFORM pg_temp.chk('Emergencia corregir: el historial lo muestra', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_SOLICITUD_HISTORIAL_LISTAR"(' || v_u_coo || ', ' || v_a || ') WHERE "Accion_Texto" = ''Corrigió los datos de una persona (corrección de emergencia)'''), '');
     CALL "ERP_CAF_SOLICITUD_PERSONA_CORREGIR_EMERGENCIA"(pg_temp.sp(v_a, v_e4), v_dni, 'Lima', 'Paz', 'Marta Elena', 'Otra vez', v_u_coo, v_cod, v_msg);
     PERFORM pg_temp.chk('Emergencia corregir: repetir lo mismo es «sin cambios»', '409', v_cod::TEXT, v_msg);
@@ -729,13 +729,13 @@ BEGIN
     CALL "ERP_CAF_SOLICITUD_CREAR"(v_ves, v_ctr, v_per, v_fut, 'Montajes Andinos S.A.C.', NULL, 'Cambio del tablero eléctrico', NULL, v_z_adm::TEXT, v_e1::TEXT || ',' || v_e2::TEXT, NULL, NULL, NULL, NULL, 'Sala de tableros', 'Juan Pérez', '999 888 777', 'juan@montajes.pe; ops@montajes.pe', NULL, NULL, NULL, NULL, NULL, NULL, v_u_sol, v_sc, v_cs, v_cod, v_msg);
     PERFORM pg_temp.chk('Contratista: se crea con sus actividades, área y contacto', '100', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Contratista: queda el motivo fijo y las actividades en el detalle', 'SERVICIO_CONTRATISTA|Cambio del tablero eléctrico', pg_temp.q('SELECT M."Codigo" || ''|'' || S."Motivo_Detalle" FROM "CAF_Solicitud" S JOIN "Catalogo_Motivo_Visita" M ON M."ID_Catalogo_Motivo_Visita" = S."ID_Catalogo_Motivo_Visita" WHERE S."ID_Solicitud" = ' || v_sc), '');
-    PERFORM pg_temp.chk('Contratista: el contacto y el detalle del área quedan en la solicitud', 'Juan Pérez|999 888 777|juan@montajes.pe; ops@montajes.pe|Sala de tableros', pg_temp.q('SELECT "Contacto_Nombre" || ''|'' || "Contacto_Telefonos" || ''|'' || "Contacto_Correos" || ''|'' || "Area_Detalle" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_sc), '');
+    PERFORM pg_temp.chk('Contratista: el contacto y el detalle del área quedan en la solicitud', 'JUAN PÉREZ|999 888 777|juan@montajes.pe; ops@montajes.pe|SALA DE TABLEROS', pg_temp.q('SELECT "Contacto_Nombre" || ''|'' || "Contacto_Telefonos" || ''|'' || "Contacto_Correos" || ''|'' || "Area_Detalle" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_sc), '');
     PERFORM pg_temp.chk('Contratista: el área son las zonas elegidas', '1', pg_temp.q('SELECT COUNT(*) FROM "CAF_Solicitud_Zona" WHERE "ID_Solicitud" = ' || v_sc || ' AND "Eliminado" = ''N'''), '');
     PERFORM pg_temp.chk('Contratista: sin cochera por defecto', 'N|', pg_temp.q('SELECT "Requiere_Cochera" || ''|'' || COALESCE("Placa_Vehiculo", '''') FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_sc), '');
     PERFORM pg_temp.chk('Contratista: entra al flujo de aprobación (pendiente)', 'PENDIENTE', pg_temp.q('SELECT "Estado" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_sc), '');
     PERFORM pg_temp.chk('Contratista: el aviso a quien aprueba habla de contratista', '1', pg_temp.q('SELECT COUNT(*) FROM "CAF_Correo_Pendiente" WHERE "ID_Solicitud" = ' || v_sc || ' AND "Tipo" = ''SOLICITUD_NUEVA'' AND "Cuerpo" LIKE ''%ingreso de contratista%'''), '');
-    PERFORM pg_temp.chk('Contratista: el detalle trae el código del tipo y el contacto', 'CONTRATISTA|Juan Pérez', pg_temp.q('SELECT "Tipo_Acceso_Codigo" || ''|'' || "Contacto_Nombre" FROM "ERP_CAF_SOLICITUD_DETALLE"(' || v_u_sol || ', ' || v_sc || ')'), '');
-    PERFORM pg_temp.chk('Contratista: los datos del correo traen el tipo y el contacto', 'CONTRATISTA|Juan Pérez', pg_temp.q('SELECT "Tipo_Acceso_Codigo" || ''|'' || "Contacto_Nombre" FROM "ERP_CAF_CORREO_SOLICITUD_DATOS"(0, ' || v_sc || ')'), '');
+    PERFORM pg_temp.chk('Contratista: el detalle trae el código del tipo y el contacto', 'CONTRATISTA|JUAN PÉREZ', pg_temp.q('SELECT "Tipo_Acceso_Codigo" || ''|'' || "Contacto_Nombre" FROM "ERP_CAF_SOLICITUD_DETALLE"(' || v_u_sol || ', ' || v_sc || ')'), '');
+    PERFORM pg_temp.chk('Contratista: los datos del correo traen el tipo y el contacto', 'CONTRATISTA|JUAN PÉREZ', pg_temp.q('SELECT "Tipo_Acceso_Codigo" || ''|'' || "Contacto_Nombre" FROM "ERP_CAF_CORREO_SOLICITUD_DATOS"(0, ' || v_sc || ')'), '');
     PERFORM pg_temp.chk('Contratista: lo ve el Coordinador', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_SOLICITUD_DETALLE"(' || v_u_coo || ', ' || v_sc || ')'), '');
 
     CALL "ERP_CAF_SOLICITUD_CREAR"(v_ves, v_ctr, v_per, v_fut, 'Montajes Andinos S.A.C.', NULL, '  ', NULL, v_z_adm::TEXT, v_e1::TEXT, NULL, NULL, NULL, NULL, NULL, 'Juan Pérez', '999 888 777', 'juan@montajes.pe', NULL, NULL, NULL, NULL, NULL, NULL, v_u_sol, v_dummy, v_cs, v_cod, v_msg);
@@ -810,7 +810,7 @@ BEGIN
     SELECT MIN("ID_Tipo_Acceso_Paso_Aprobacion") INTO v_pctr FROM "Tipo_Acceso_Paso_Aprobacion" WHERE "ID_Catalogo_Tipo_Acceso" = v_ctr AND "Eliminado" = 'N';
     CALL "ERP_CAF_SOLICITUD_DECIDIR"(v_sc, v_pctr, 'APROBADA', NULL, v_b::TEXT, v_u_coo, v_cant, v_cod, v_msg);
     PERFORM pg_temp.chk('Contratista: el Coordinador aprueba con el mismo paso que el visitante', '100', v_cod::TEXT, v_msg);
-    PERFORM pg_temp.chk('Contratista: la foto aprobada incluye tipo, actividades y contacto', 'true', pg_temp.q('SELECT (V."Contenido_JSON" LIKE ''%"tipo":"CONTRATISTA"%'' AND V."Contenido_JSON" LIKE ''%Cambio del tablero y cableado%'' AND V."Contenido_JSON" LIKE ''%Juan Pérez%'')::TEXT FROM "CAF_Solicitud_Version" V WHERE V."ID_Solicitud" = ' || v_sc || ' ORDER BY V."Version" DESC LIMIT 1'), '');
+    PERFORM pg_temp.chk('Contratista: la foto aprobada incluye tipo, actividades y contacto', 'true', pg_temp.q('SELECT (V."Contenido_JSON" LIKE ''%"tipo":"CONTRATISTA"%'' AND V."Contenido_JSON" LIKE ''%Cambio del tablero y cableado%'' AND V."Contenido_JSON" LIKE ''%JUAN PÉREZ%'')::TEXT FROM "CAF_Solicitud_Version" V WHERE V."ID_Solicitud" = ' || v_sc || ' ORDER BY V."Version" DESC LIMIT 1'), '');
 
     -- ===================================================== O. PROVEEDOR DE ABASTECIMIENTO (Entrega 1)
     DECLARE
@@ -898,7 +898,7 @@ BEGIN
     PERFORM pg_temp.chk('Proveedor crear: motivo fijo', 'ENTREGA_PROVEEDOR', pg_temp.q('SELECT M."Codigo" FROM "CAF_Solicitud" S JOIN "Catalogo_Motivo_Visita" M ON M."ID_Catalogo_Motivo_Visita" = S."ID_Catalogo_Motivo_Visita" WHERE S."ID_Solicitud" = ' || v_sa), '');
     PERFORM pg_temp.chk('Proveedor crear: guarda placa normalizada, RUC, marca y licencia', 'ABC123|20123456789|Volvo|Q12345678',
         pg_temp.q('SELECT "Placa_Vehiculo" || ''|'' || "Proveedor_RUC" || ''|'' || "Vehiculo_Marca" || ''|'' || "Licencia_Conducir" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_sa), '');
-    PERFORM pg_temp.chk('Proveedor crear: guarda el responsable de la entrega y no la cochera ni el área', 'N|x|(nulo)',
+    PERFORM pg_temp.chk('Proveedor crear: guarda el responsable de la entrega y no la cochera ni el área', 'N|X|(nulo)',
         pg_temp.q('SELECT "Requiere_Cochera" || ''|'' || COALESCE("Contacto_Nombre", ''(nulo)'') || ''|'' || COALESCE("Area_Detalle", ''(nulo)'') FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_sa), '');
     PERFORM pg_temp.chk('Proveedor crear: un solo transportista principal', '1|' || v_q1, pg_temp.q('SELECT COUNT(*) || ''|'' || MAX("ID_Persona_Externa") FROM "CAF_Solicitud_Persona" WHERE "ID_Solicitud" = ' || v_sa || ' AND "Es_Principal" = ''Y'''), '');
     PERFORM pg_temp.chk('Proveedor crear: todavía no hay operación (nada aprobado)', '0', pg_temp.q('SELECT COUNT(*) FROM "CAF_Solicitud_Operacion" WHERE "ID_Solicitud" = ' || v_sa), '');
@@ -954,7 +954,7 @@ BEGIN
     PERFORM pg_temp.chk('Transportistas: dos transportistas, correcto', '100', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Transportistas: el primero es el principal (uno solo)', '1|' || v_q1, pg_temp.q('SELECT COUNT(*) || ''|'' || MAX("ID_Persona_Externa") FROM "CAF_Solicitud_Persona" WHERE "ID_Solicitud" = ' || v_ids || ' AND "Es_Principal" = ''Y'''), '');
     PERFORM pg_temp.chk('Transportistas: dos filas de datos', '2', pg_temp.q('SELECT COUNT(*) FROM "CAF_Solicitud_Transportista" WHERE "ID_Solicitud" = ' || v_ids), '');
-    PERFORM pg_temp.chk('Transportistas: los datos del principal también van a la solicitud (calendario)', 'ABC123|20123456789|Volvo|Q12345678|Luis Jefe',
+    PERFORM pg_temp.chk('Transportistas: los datos del principal también van a la solicitud (calendario)', 'ABC123|20123456789|Volvo|Q12345678|LUIS JEFE',
         pg_temp.q('SELECT "Placa_Vehiculo" || ''|'' || "Proveedor_RUC" || ''|'' || "Vehiculo_Marca" || ''|'' || "Licencia_Conducir" || ''|'' || "Contacto_Nombre" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_ids), '');
     PERFORM pg_temp.chk('Transportistas: el segundo guarda solo lo que se escribió (placa normalizada, el resto vacío)', 'XYZ987|Fletes Pedro|(nulo)|(nulo)',
         pg_temp.q('SELECT T."Placa" || ''|'' || T."Nombre" || ''|'' || COALESCE(T."Ruc", ''(nulo)'') || ''|'' || COALESCE(T."Marca", ''(nulo)'') FROM "CAF_Solicitud_Transportista" T JOIN "CAF_Solicitud_Persona" P ON P."ID_Solicitud_Persona" = T."ID_Solicitud_Persona" WHERE T."ID_Solicitud" = ' || v_ids || ' AND P."ID_Persona_Externa" = ' || v_q2), '');
@@ -1001,11 +1001,11 @@ BEGIN
         CALL "ERP_CAF_SOLICITUD_CREAR_PROVEEDOR"(v_ves, v_f, 'Distribuidora Andina S.A.', NULL, v_q1::TEXT, NULL, NULL, 'Luis Jefe', '+51 987-654-321; 999111222', v_emp, v_tr1,
                                                  ' oc-35563; 35564, oc-35563', 'Fletes Norte SAC', '12:30', 'resp@ejemplo.pe', v_usp, v_d, v_dc, v_cod, v_msg);
         PERFORM pg_temp.chk('D-237 crear: con todos los datos nuevos válidos se envía', '100', v_cod::TEXT, v_msg);
-        PERFORM pg_temp.chk('D-237 crear: OC normalizadas, empresa transportista, franja, correo y celulares guardados', 'OC-35563;35564|Fletes Norte SAC|12:30|resp@ejemplo.pe|51987654321;999111222',
+        PERFORM pg_temp.chk('D-237 crear: OC normalizadas, empresa transportista, franja, correo y celulares guardados', 'OC-35563;35564|FLETES NORTE SAC|12:30|resp@ejemplo.pe|51987654321;999111222',
             pg_temp.q('SELECT "Numeros_OC" || ''|'' || "Empresa_Transportista" || ''|'' || TO_CHAR("Hora_Hasta_Prevista", ''HH24:MI'') || ''|'' || "Contacto_Correos" || ''|'' || "Contacto_Telefonos" FROM "CAF_Solicitud" WHERE "ID_Solicitud" = ' || v_d), '');
-        PERFORM pg_temp.chk('D-237 detalle: el solicitante ve la OC y la franja', 'OC-35563;35564|12:30|Fletes Norte SAC',
+        PERFORM pg_temp.chk('D-237 detalle: el solicitante ve la OC y la franja', 'OC-35563;35564|12:30|FLETES NORTE SAC',
             pg_temp.q('SELECT "Numeros_OC" || ''|'' || "Hora_Hasta_Prevista" || ''|'' || "Empresa_Transportista" FROM "ERP_CAF_SOLICITUD_DETALLE"(' || v_usp || ',' || v_d || ')'), '');
-        PERFORM pg_temp.chk('D-237 correo: los datos de la plantilla traen la OC, la empresa transportista y la franja', 'OC-35563;35564|Fletes Norte SAC|12:30',
+        PERFORM pg_temp.chk('D-237 correo: los datos de la plantilla traen la OC, la empresa transportista y la franja', 'OC-35563;35564|FLETES NORTE SAC|12:30',
             pg_temp.q('SELECT "Numeros_OC" || ''|'' || "Empresa_Transportista" || ''|'' || "Hora_Hasta" FROM "ERP_CAF_CORREO_SOLICITUD_DATOS"(0, ' || v_d || ')'), '');
 
         -- Edición de esos datos (después de EDITAR_DATOS): solo el dueño; no reabre la aprobación
@@ -1343,7 +1343,7 @@ BEGIN
         pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_PROVEEDOR_CALENDARIO"(' || v_ud || ',' || v_ves || ', NULL, NULL) WHERE "ID_Solicitud" = ' || v_spend), '');
     PERFORM pg_temp.chk('Calendario: la solicitud cancelada no aparece', '0',
         pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_PROVEEDOR_CALENDARIO"(' || v_ud || ',' || v_ves || ', NULL, NULL) WHERE "ID_Solicitud" = ' || v_sa), '');
-    PERFORM pg_temp.chk('Calendario: la entrega aprobada sí aparece, con su empresa y transportista principal', 'Proveedor 1 S.A.|Chofer Uno Ulises',
+    PERFORM pg_temp.chk('Calendario: la entrega aprobada sí aparece, con su empresa y transportista principal', 'PROVEEDOR 1 S.A.|CHOFER UNO ULISES',
         pg_temp.q('SELECT "Empresa_Proveedor" || ''|'' || SPLIT_PART("Transportista", '', '', 1) || '' '' || SPLIT_PART("Transportista", '', '', 2) FROM "ERP_CAF_PROVEEDOR_CALENDARIO"(' || v_ud || ',' || v_ves || ', NULL, NULL) WHERE "ID_Solicitud" = ' || v_s1), '');
     PERFORM pg_temp.chk('Calendario: el filtro por fechas excluye otros días', '0',
         pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_PROVEEDOR_CALENDARIO"(' || v_ud || ',' || v_ves || ', CURRENT_DATE + 30, CURRENT_DATE + 31)'), '');

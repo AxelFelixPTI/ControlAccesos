@@ -125,7 +125,7 @@ public sealed class SolicitudGuardarVM
     [System.Text.Json.Serialization.JsonPropertyName("descripcionDespacho")]
     public string? DespachoDescripcion { get; set; }
     public string? EmpresaTransportistaRuc { get; set; }   // RUC de la empresa transportista (con su nombre en EmpresaTransportista)
-    public string? Transporte { get; set; }            // SERVICIO_APP | PROPIO_CLIENTE | CONTRATADO (vacío = el de la empresa)
+    public string? Transporte { get; set; }            // SERVICIO_APP | PROPIO_CLIENTE | CONTRATADO | OTRO (vacío = el de la empresa)
     public List<SubtipoPersonaVM> Subtipos { get; set; } = new();         // D-234: rol de cada persona, solo al crear
     public List<string>? Dias { get; set; }                // contratista por franja (D-227): «AAAA-MM-DD», solo al crear
     public string? HoraDesde { get; set; }                 // contratista: horario opcional «HH:mm»

@@ -410,7 +410,7 @@ BEGIN
     PERFORM pg_temp.reg('H Persona externa','DETALLE_POR_DOCUMENTO encuentra una sola persona','1', v_n::text);
     SELECT "Nombre_Completo" || '|' || "Tipo_Documento" || '|' || COALESCE("Fecha_Ultima_Visita"::text,'nulo')
       INTO v_t FROM "ERP_CAF_PERSONA_EXTERNA_DETALLE_POR_DOCUMENTO"(v_dn,'45678912');
-    PERFORM pg_temp.reg('H Persona externa','DETALLE_POR_DOCUMENTO: nombre, tipo y última visita','Torres Ríos, Luis Alberto|PRB_H1_DOC|nulo', v_t);
+    PERFORM pg_temp.reg('H Persona externa','DETALLE_POR_DOCUMENTO: nombre, tipo y última visita','TORRES RÍOS, LUIS ALBERTO|PRB_H1_DOC|nulo', v_t);
     SELECT "ID_Persona_Externa" INTO v_n FROM "ERP_CAF_PERSONA_EXTERNA_DETALLE_POR_DOCUMENTO"(v_dp,'45678912');
     PERFORM pg_temp.reg('H Persona externa','DETALLE_POR_DOCUMENTO distingue el tipo de documento', v_p2::text, v_n::text);
     SELECT COUNT(*) INTO v_n FROM "ERP_CAF_PERSONA_EXTERNA_DETALLE_POR_DOCUMENTO"(v_dn,'99999999');
@@ -424,7 +424,7 @@ BEGIN
     PERFORM pg_temp.reg('H Persona externa','ACTUALIZAR válido (sin apellido materno)','100', v_r::text, v_m);
     SELECT "Nombre_Completo" || '|' || COALESCE("UsuarioID_Update"::text,'nulo') || '|' || COALESCE("Fecha_Ultima_Visita"::text,'nulo')
       INTO v_t FROM "ERP_CAF_PERSONA_EXTERNA_DETALLE_POR_DOCUMENTO"(v_dn,'45678912');
-    PERFORM pg_temp.reg('H Persona externa','Guardado: materno vacío nulo, auditoría, sin tocar última visita','Torres, Luis Alberto|0|nulo', v_t);
+    PERFORM pg_temp.reg('H Persona externa','Guardado: materno vacío nulo, auditoría, sin tocar última visita','TORRES, LUIS ALBERTO|0|nulo', v_t);
     CALL "ERP_CAF_PERSONA_EXTERNA_ACTUALIZAR"(v_p1, v_dp,'45678912','Torres',NULL,'Luis',0, v_r, v_m);
     PERFORM pg_temp.reg('H Persona externa','ACTUALIZAR al documento de otra persona','101', v_r::text, v_m);
     CALL "ERP_CAF_PERSONA_EXTERNA_ACTUALIZAR"(-999, v_dn,'12345678','No','Existe','Nadie',0, v_r, v_m);

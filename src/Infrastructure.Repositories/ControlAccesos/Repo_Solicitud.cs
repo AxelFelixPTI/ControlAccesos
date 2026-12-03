@@ -671,6 +671,7 @@ public sealed class Repo_Solicitud : RepoHelpers, IRepo_Solicitud
                     Transportes_Permitidos = RdStr(rd, "Transportes_Permitidos"),
                     Transporte_Predeterminado = RdStr(rd, "Transporte_Predeterminado"),
                     Es_Fijo = RdStr(rd, "Es_Fijo"),
+                    Permite_Sin_OF = RdStr(rd, "Permite_Sin_OF"),   // D-286
                 },
                 ct: ct);
             return Result<List<Dto_Despacho_Config>>.Ok(lista);
