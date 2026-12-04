@@ -134,13 +134,38 @@ public sealed class Srv_Correo : ISrv_Correo
         }
     }
 
-    public async Task<Result<string>> SolicitudReenviarAsync(long usuarioId, long solicitudId, bool mismos, string? adicionales, CancellationToken ct = default)
+    // El token lo genera la pantalla (GUID sin guiones); solo letras, números y guion, de 8 a 40 caracteres
+    private static bool TokenValido(string? t) => !string.IsNullOrEmpty(t) && t.Length is >= 8 and <= 40 && t.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
+
+    public async Task<Result<long>> CorreoAdjuntoAgregarAsync(long usuarioId, long solicitudId, string token, string nombreArchivo, byte[] contenido, CancellationToken ct = default)
+    {
+        if (!TokenValido(token)) return Result<long>.Fail("Falta el identificador del reenvío.", MapeoSp.Codigo(400));
+        var error = ValidadorAdjuntos.Validar(nombreArchivo, contenido, out var nombre, out var ext);
+        if (error is not null) return Result<long>.Validation("Datos inválidos.", new[] { new ResultError("Archivo", error) });
+        try
+        {
+            var sp = await _repo.CorreoAdjuntoAgregarAsync(usuarioId, solicitudId, token, nombre, ValidadorAdjuntos.TipoContenido(ext), contenido, ct).ConfigureAwait(false);
+            return sp.Ok ? Result<long>.Ok(sp.Data, sp.Mensaje) : Result<long>.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "CORREO_ADJUNTO_AGREGAR Solicitud ID={ID} ERROR", solicitudId);
+            return Result<long>.Fail("No se pudo preparar el archivo.");
+        }
+    }
+
+    public Task<Result<List<Dto_Correo_Archivo_Extra>>> CorreoAdjuntosListarAsync(long correoId, CancellationToken ct = default)
+        => _repo.CorreoAdjuntosListarAsync(correoId, ct);
+
+    public async Task<Result<string>> SolicitudReenviarAsync(long usuarioId, long solicitudId, bool mismos, string? adicionales, bool conAdjuntos, string? token, CancellationToken ct = default)
     {
         if (solicitudId <= 0)
             return Result<string>.Validation("Datos inválidos.", new List<ResultError> { new ResultError(nameof(solicitudId), "Falta la solicitud.") });
+        if (!string.IsNullOrEmpty(token) && !TokenValido(token))
+            return Result<string>.Fail("Identificador de archivos no válido.", MapeoSp.Codigo(400));
         try
         {
-            var sp = await _repo.SolicitudCorreoReenviarAsync(usuarioId, solicitudId, mismos, adicionales, ct).ConfigureAwait(false);
+            var sp = await _repo.SolicitudCorreoReenviarAsync(usuarioId, solicitudId, mismos, adicionales, conAdjuntos, token, ct).ConfigureAwait(false);
             return sp.Ok ? Result<string>.Ok(sp.Data ?? string.Empty, sp.Mensaje) : Result<string>.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
         }
         catch (Exception ex)

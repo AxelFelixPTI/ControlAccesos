@@ -133,13 +133,25 @@ public sealed class ProcesadorCorreos
         // dejar ingresar (solicitud nueva a los aprobadores, ingreso autorizado y corrección de emergencia a Vigilancia).
         // Si no se pueden leer, el correo NO sale sin ellos: se reintenta y, agotados los intentos, queda con el error.
         var docs = new List<AdjuntoCorreo>();
-        if (LlevaAdjuntos(c.Tipo))
+        if (LlevaAdjuntos(c.Tipo, c.Con_Adjuntos))
         {
             var lectura = await _adjuntos.CorreoAsync(UsuarioSistema, c.ID_Solicitud.Value, ct).ConfigureAwait(false);
             if (!lectura.Success)
                 throw new InvalidOperationException("No se pudieron leer los documentos de la solicitud: " + lectura.Message);
             foreach (var d in lectura.Data ?? new())
                 docs.Add(new AdjuntoCorreo(d.Nombre_Archivo, ValidadorAdjuntos.TipoContenido(d.Extension), d.Contenido));
+        }
+        // D-289: archivos extra que quien reenvió añadió solo para ese correo (nunca salen sin ellos: si no se pueden leer, se reintenta)
+        if (c.Tipo == "SOLICITUD_REENVIO")
+        {
+            var extras = await _correos.CorreoAdjuntosListarAsync(c.ID_Correo_Pendiente, ct).ConfigureAwait(false);
+            if (!extras.Success)
+                throw new InvalidOperationException("No se pudieron leer los archivos adicionales del reenvío: " + extras.Message);
+            foreach (var x in extras.Data ?? new())
+                docs.Add(new AdjuntoCorreo(x.Nombre_Archivo, x.Tipo_Contenido, x.Contenido));
+        }
+        if (docs.Count > 0)
+        {
             var total = docs.Sum(x => (long)x.Contenido.Length);
             if (total > MaxBytesAdjuntos)
                 throw new InvalidOperationException($"Los documentos suman {total / (1024 * 1024)} MB y superan el máximo de {MaxBytesAdjuntos / (1024 * 1024)} MB por correo.");
@@ -154,7 +166,9 @@ public sealed class ProcesadorCorreos
     internal const long MaxBytesAdjuntos = 20L * 1024 * 1024;
 
     /// <summary>Avisos que llevan los documentos de la solicitud como adjuntos (D-183).</summary>
-    internal static bool LlevaAdjuntos(string tipo) => tipo is "SOLICITUD_NUEVA" or "SOLICITUD_VIGILANCIA" or "SOLICITUD_CORRECCION";
+    /// <summary>El reenvío manual (SOLICITUD_REENVIO) los lleva solo si quien reenvió marcó «incluir los documentos» (D-289).</summary>
+    internal static bool LlevaAdjuntos(string tipo, bool conAdjuntos = false)
+        => tipo is "SOLICITUD_NUEVA" or "SOLICITUD_VIGILANCIA" or "SOLICITUD_CORRECCION" || (tipo == "SOLICITUD_REENVIO" && conAdjuntos);
 
     /// <summary>Personas de la lista del aviso que siguen APROBADAS (D-181).</summary>
     internal static List<Dto_Correo_Solicitud_Persona> PersonasAutorizadas(string? ids, IEnumerable<Dto_Correo_Solicitud_Persona> todas)

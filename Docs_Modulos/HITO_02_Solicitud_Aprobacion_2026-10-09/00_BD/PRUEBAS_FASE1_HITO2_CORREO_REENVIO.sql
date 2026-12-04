@@ -94,7 +94,7 @@ BEGIN
     PERFORM pg_temp.chk('Lista: el intento cuenta se informa', '3', pg_temp.q('SELECT "Intentos" FROM "ERP_CAF_SOLICITUD_CORREOS_LISTAR"(' || v_u_sol || ',' || v_sa || ') WHERE "Estado" = ''ERROR'''), '');
 
     -- ===================================================== 2. REENVÍO A LOS MISMOS
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Reenvío (mismos): responde 100', '100', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Reenvío (mismos): incluye al Coordinador, al solicitante y a la copia', 'Y',
         CASE WHEN v_dias LIKE '%roberto@ejemplo.pe%' AND v_dias LIKE '%carlos@ejemplo.pe%' AND v_dias LIKE '%copia@ejemplo.pe%' THEN 'Y' ELSE 'N' END, v_dias);
@@ -107,16 +107,16 @@ BEGIN
     PERFORM pg_temp.chk('Historial: queda registrado el reenvío', '1',
         pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_SOLICITUD_HISTORIAL_LISTAR"(' || v_u_coo || ',' || v_sa || ') WHERE "Accion" = ''CORREO_REENVIAR'' AND "Accion_Texto" = ''Reenvió el correo de la solicitud'' AND "Detalle" LIKE ''%roberto@ejemplo.pe%'''), '');
 
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'Y', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'Y', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Reenvío: con otro ya en cola responde 409', '409', v_cod::TEXT, v_msg);
     UPDATE "CAF_Correo_Pendiente" SET "Estado" = 'ENVIADO' WHERE "Tipo" = 'SOLICITUD_REENVIO';
 
     -- ===================================================== 3. SOLO A CORREOS NUEVOS
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'N', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'N', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Solo nuevos sin correos: responde 400', '400', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'N', 'esto-no-es-correo', v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'N', 'esto-no-es-correo', 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Correo adicional inválido: responde 400', '400', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'N', 'Extra@Otro.com; otro@x.pe, extra@otro.com', v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'N', 'Extra@Otro.com; otro@x.pe, extra@otro.com', 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Solo nuevos: responde 100 (lo hace el Coordinador)', '100', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Solo nuevos: van únicamente los indicados, sin repetir y en minúsculas', 'extra@otro.com; otro@x.pe', v_dias, '');
     PERFORM pg_temp.chk('Historial: aclara que fue solo a los indicados', '1',
@@ -124,7 +124,7 @@ BEGIN
     UPDATE "CAF_Correo_Pendiente" SET "Estado" = 'ENVIADO' WHERE "Tipo" = 'SOLICITUD_REENVIO';
 
     -- ===================================================== 4. MISMOS MÁS ADICIONALES
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', 'nuevo@otra.com', v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', 'nuevo@otra.com', 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Mismos + adicional: responde 100', '100', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Mismos + adicional: están los de siempre y el nuevo', 'Y',
         CASE WHEN v_dias LIKE '%nuevo@otra.com%' AND v_dias LIKE '%roberto@ejemplo.pe%' THEN 'Y' ELSE 'N' END, v_dias);
@@ -132,19 +132,19 @@ BEGIN
     UPDATE "CAF_Correo_Pendiente" SET "Estado" = 'ENVIADO' WHERE "Tipo" = 'SOLICITUD_REENVIO';
 
     -- ===================================================== 5. PERMISOS Y VALIDACIONES
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_nada, v_sa, 'Y', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_nada, v_sa, 'Y', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Quien no tiene que ver la solicitud: 404', '404', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(0, v_sa, 'Y', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(0, v_sa, 'Y', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Usuario del sistema no reenvía: 400', '400', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'X', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'X', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Modo inválido: 400', '400', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, 99999999, 'Y', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, 99999999, 'Y', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Solicitud inexistente: 404', '404', v_cod::TEXT, v_msg);
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol2, v_sa, 'Y', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol2, v_sa, 'Y', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Otro solicitante (no es suya): 404', '404', v_cod::TEXT, v_msg);
 
     UPDATE "CAF_Solicitud" SET "Estado" = 'CANCELADA' WHERE "ID_Solicitud" = v_sa;
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Una solicitud cancelada también se puede reenviar (con su estado actual)', '100', v_cod::TEXT, v_msg);
     -- ===================================================== 6. RESUMEN DEL ÚLTIMO ENVÍO (nota de Mis solicitudes, Bandeja y Detalle)
     UPDATE "CAF_Correo_Pendiente" SET "Eliminado" = 'Y' WHERE "ID_Solicitud" = v_sa;
@@ -158,10 +158,30 @@ BEGIN
     PERFORM pg_temp.chk('Resumen: Mis solicitudes trae la nota', 'ERROR:A', pg_temp.q('SELECT "Correo_Estado" FROM "ERP_CAF_SOLICITUD_MIS_LISTAR"(' || v_u_sol || ') WHERE "ID_Solicitud" = ' || v_sa), '');
     PERFORM pg_temp.chk('Resumen: la Bandeja trae la nota', 'ERROR:A', pg_temp.q('SELECT "Correo_Estado" FROM "ERP_CAF_SOLICITUD_BANDEJA_LISTAR"(' || v_u_coo || ',' || v_ves || ',''TODAS'') WHERE "ID_Solicitud" = ' || v_sa), '');
     PERFORM pg_temp.chk('Resumen: el Detalle trae la nota', 'ERROR:A', pg_temp.q('SELECT "Correo_Estado" FROM "ERP_CAF_SOLICITUD_DETALLE"(' || v_u_sol || ',' || v_sa || ')'), '');
-    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', NULL, v_dias, v_cod, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', NULL, 'N', NULL, v_dias, v_cod, v_msg);
     PERFORM pg_temp.chk('Resumen: reenvío manual en cola', 'PENDIENTE:M', pg_temp.q('SELECT "ERP_CAF_FN_SOLICITUD_CORREO_ESTADO"(' || v_sa || ')'), v_msg);
     UPDATE "CAF_Correo_Pendiente" SET "Estado" = 'ENVIADO' WHERE "Tipo" = 'SOLICITUD_REENVIO' AND "ID_Solicitud" = v_sa;
     PERFORM pg_temp.chk('Resumen: tras el error, el reenvío sale bien → enviado (manual)', 'ENVIADO:M', pg_temp.q('SELECT "ERP_CAF_FN_SOLICITUD_CORREO_ESTADO"(' || v_sa || ')'), '');
+
+    -- ===================== D-289 · reenvío con documentos y con archivos extra (script 54)
+    PERFORM pg_temp.chk('Adjuntos: un reenvío sin marcar no lleva documentos', 'N', pg_temp.q('SELECT "Con_Adjuntos" FROM "CAF_Correo_Pendiente" WHERE "Tipo" = ''SOLICITUD_REENVIO'' AND "ID_Solicitud" = ' || v_sa || ' ORDER BY "ID_Correo_Pendiente" DESC LIMIT 1'), '');
+    CALL "ERP_CAF_CORREO_ADJUNTO_AGREGAR"(v_u_sol, v_sa, 'tok-d289-1', 'extra.pdf', 'application/pdf', '\x255044462d'::BYTEA, v_n, v_cod, v_msg);
+    PERFORM pg_temp.chk('Adjuntos: subir un archivo extra', '100', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_CORREO_ADJUNTO_AGREGAR"(v_u_sol, v_sa, 'tok-d289-1', 'virus.exe', 'application/x-msdownload', '\x4d5a'::BYTEA, v_n, v_cod, v_msg);
+    PERFORM pg_temp.chk('Adjuntos: solo PDF, Word y Excel (400)', '400', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_CORREO_ADJUNTO_AGREGAR"(v_u_sol, v_sa, 'corto', 'otro.pdf', 'application/pdf', '\x255044462d'::BYTEA, v_n, v_cod, v_msg);
+    PERFORM pg_temp.chk('Adjuntos: sin identificador de reenvío válido (400)', '400', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_CORREO_ADJUNTO_AGREGAR"(v_u_nada, v_sa, 'tok-d289-2', 'otro.pdf', 'application/pdf', '\x255044462d'::BYTEA, v_n, v_cod, v_msg);
+    PERFORM pg_temp.chk('Adjuntos: quien no ve la solicitud no puede subir (404)', '404', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_coo, v_sa, 'Y', NULL, 'Y', 'tok-d289-1', v_dias, v_cod, v_msg);
+    PERFORM pg_temp.chk('Adjuntos: otra persona no puede llevarse los archivos de un token ajeno', '0', pg_temp.q('SELECT COUNT(*) FROM "CAF_Correo_Adjunto" WHERE "Token" = ''tok-d289-1'' AND "ID_Correo_Pendiente" IS NOT NULL'), v_msg);
+    UPDATE "CAF_Correo_Pendiente" SET "Estado" = 'ENVIADO' WHERE "Tipo" = 'SOLICITUD_REENVIO' AND "ID_Solicitud" = v_sa;
+    CALL "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(v_u_sol, v_sa, 'Y', NULL, 'Y', 'tok-d289-1', v_dias, v_cod, v_msg);
+    PERFORM pg_temp.chk('Adjuntos: reenvío con documentos y archivo extra', '100', v_cod::TEXT, v_msg);
+    PERFORM pg_temp.chk('Adjuntos: el correo queda marcado con documentos', 'Y', pg_temp.q('SELECT "Con_Adjuntos" FROM "CAF_Correo_Pendiente" WHERE "Tipo" = ''SOLICITUD_REENVIO'' AND "ID_Solicitud" = ' || v_sa || ' AND "Estado" = ''PENDIENTE'''), '');
+    PERFORM pg_temp.chk('Adjuntos: el archivo extra quedó atado a ese correo', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_CORREO_ADJUNTO_LISTAR"(0, (SELECT "ID_Correo_Pendiente" FROM "CAF_Correo_Pendiente" WHERE "Tipo" = ''SOLICITUD_REENVIO'' AND "ID_Solicitud" = ' || v_sa || ' AND "Estado" = ''PENDIENTE'')) WHERE "Nombre_Archivo" = ''extra.pdf'' AND LENGTH("Contenido") = 5'), '');
+    PERFORM pg_temp.chk('Adjuntos: solo el sistema lee los archivos extra', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_CORREO_ADJUNTO_LISTAR"(' || v_u_sol || ', 1)'), '');
+    PERFORM pg_temp.chk('Adjuntos: la lista de pendientes trae Con_Adjuntos', 'Y', pg_temp.q('SELECT "Con_Adjuntos" FROM "ERP_CAF_CORREO_PENDIENTES_LISTAR"(0, 100) WHERE "Tipo" = ''SOLICITUD_REENVIO'' AND "ID_Solicitud" = ' || v_sa), '');
 END;
 $$;
 

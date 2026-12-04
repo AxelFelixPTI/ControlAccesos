@@ -27,5 +27,9 @@ public interface IRepo_Correo
     /// <summary>D-252: correos de una solicitud con su resultado (quien puede ver la solicitud).</summary>
     Task<Result<List<Dto_Solicitud_Correo>>> SolicitudCorreosListarAsync(long usuarioId, long solicitudId, CancellationToken ct = default);
     /// <summary>D-252: reenvío manual con el estado actual. Devuelve la lista final de destinatarios.</summary>
-    Task<ResultSp<string>> SolicitudCorreoReenviarAsync(long usuarioId, long solicitudId, bool mismos, string? adicionales, CancellationToken ct = default);
+    Task<ResultSp<string>> SolicitudCorreoReenviarAsync(long usuarioId, long solicitudId, bool mismos, string? adicionales, bool conAdjuntos, string? token, CancellationToken ct = default);
+    /// <summary>D-289: sube un archivo extra para un reenvío (atado al token hasta que se crea el correo).</summary>
+    Task<ResultSp<long>> CorreoAdjuntoAgregarAsync(long usuarioId, long solicitudId, string token, string nombreArchivo, string tipoContenido, byte[] contenido, CancellationToken ct = default);
+    /// <summary>D-289: archivos extra de un correo, con contenido (solo el sistema).</summary>
+    Task<Result<List<Dto_Correo_Archivo_Extra>>> CorreoAdjuntosListarAsync(long correoId, CancellationToken ct = default);
 }

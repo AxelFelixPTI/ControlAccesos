@@ -23,3 +23,7 @@ Ver D-288 en `DECISIONES_ARRANQUE.md`. Suites SQL en verde (ESCRITURA 1058/1058;
 
 ## Ajuste D-288c · Visor de documentos
 - Botón «Ver» en adjuntos y documentos de ingreso: PDF e imágenes se previsualizan (anterior/siguiente, abrir en otra pestaña, descargar); Word/Excel solo se descargan. Sin cambios de base de datos.
+
+## Ajuste D-289 · Reenvío manual con documentos y archivos extra
+- **Script nuevo (una vez por base): `54_ALTER_CORREO_ADJUNTOS.sql`**, y luego `restaurar_bd.ps1 -SoloRutinas` (cambia la firma de `ERP_CAF_SOLICITUD_CORREO_REENVIAR`; nuevas `ERP_CAF_CORREO_ADJUNTO_*`).
+- La ventana «Reenviar correo» ahora ofrece «Incluir los documentos de la solicitud» y «Archivos adicionales para este correo»; la casilla de destinatarios es más visible.

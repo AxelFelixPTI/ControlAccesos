@@ -32,6 +32,8 @@ SET search_path TO "TRIANONSATELITAL_CAF_PRODD";
 DROP FUNCTION IF EXISTS "ERP_CAF_CORREO_PENDIENTES_LISTAR"(BIGINT, INT);
 DROP FUNCTION IF EXISTS "ERP_CAF_CORREO_PENDIENTES_LISTAR"(BIGINT, INT, INT);
 DROP FUNCTION IF EXISTS "ERP_CAF_CORREO_PENDIENTES_LISTAR"(BIGINT, INT, INT, CHAR);
+-- V1.4 2026-12-04 (D-289): agrega "Con_Adjuntos" (el reenvío manual lleva los documentos de la solicitud). Cambia el tipo de retorno: DROP + CREATE.
+DROP FUNCTION IF EXISTS "ERP_CAF_CORREO_PENDIENTES_LISTAR"(BIGINT, INT, INT, CHAR);
 CREATE OR REPLACE FUNCTION "ERP_CAF_CORREO_PENDIENTES_LISTAR"(
     "HV_UsuarioID" BIGINT,
     "HV_Maximo"    INT DEFAULT 20,
@@ -40,7 +42,7 @@ CREATE OR REPLACE FUNCTION "ERP_CAF_CORREO_PENDIENTES_LISTAR"(
 )
 RETURNS TABLE ("ID_Correo_Pendiente" BIGINT, "Tipo" VARCHAR, "ID_Solicitud" BIGINT, "Destinatarios" VARCHAR,
                "Copia" VARCHAR, "Asunto" VARCHAR, "Cuerpo" TEXT, "Intentos" BIGINT,
-               "Responder_A" VARCHAR, "Responder_A_Nombre" VARCHAR, "IDs_Personas" VARCHAR)
+               "Responder_A" VARCHAR, "Responder_A_Nombre" VARCHAR, "IDs_Personas" VARCHAR, "Con_Adjuntos" VARCHAR)
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 DECLARE
@@ -54,7 +56,8 @@ BEGIN
     SELECT C."ID_Correo_Pendiente", C."Tipo", C."ID_Solicitud", C."Destinatarios", C."Copia", C."Asunto", C."Cuerpo", C."Intentos",
            CAST(U."Correo" AS VARCHAR),
            CAST(U."Nombres" || ' ' || U."Apellido_Paterno" AS VARCHAR),
-           CAST(C."IDs_Personas" AS VARCHAR)
+           CAST(C."IDs_Personas" AS VARCHAR),
+           CAST(C."Con_Adjuntos" AS VARCHAR)
       FROM "CAF_Correo_Pendiente" C
       LEFT JOIN "CAF_GOVERNANCE"."Usuario" U
              ON U."ID_Usuario" = C."UsuarioID_Create" AND C."ID_Solicitud" IS NOT NULL AND C."UsuarioID_Create" > 0

@@ -1,8 +1,9 @@
-D-288c: visor de documentos (vista previa de PDF e imagenes)
+D-289: reenvio manual de correo con documentos opcionales y archivos extra
 
-- CAF.visor en caf.js + estilos: anterior/siguiente, abrir en otra pestana, descargar
-- Boton Ver en adjuntos de solicitud y en documentos de ingreso
-- Descargar acepta enLinea=true; solo esa respuesta se puede enmarcar (misma origen)
-- Word/Excel: el visor indica que no se pueden previsualizar y ofrece descargar
+- Ventana de reenvio: casilla destacada de destinatarios, casilla "Incluir los documentos de la solicitud" y archivos adicionales (max. 5 x 5 MB)
+- Script 54: CAF_Correo_Pendiente.Con_Adjuntos y tabla CAF_Correo_Adjunto (archivos extra atados a un token hasta crear el correo)
+- SP: CORREO_REENVIAR cambia de firma; nuevos CORREO_ADJUNTO_AGREGAR/LISTAR; PENDIENTES_LISTAR devuelve Con_Adjuntos
+- ProcesadorCorreos adjunta los documentos y los archivos extra del reenvio; AdjuntarReenvio en el controlador
+- PRUEBAS_FASE1_HITO2_CORREO_REENVIO 48/48; docs D-289, LEEME
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

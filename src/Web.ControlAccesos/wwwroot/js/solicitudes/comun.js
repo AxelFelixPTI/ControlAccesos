@@ -929,30 +929,103 @@ var SOL = (function () {
 
     // Ventana de reenvío: casilla «mismos destinatarios» y correos adicionales (mismo campo que «Correos en copia»).
     function reenviarCorreo(o, despues) {
-        var mismos = el('input', { type: 'checkbox' }); mismos.checked = true;
+        var mismos = el('input', { type: 'checkbox', class: 'opt-chk' }); mismos.checked = true;
+        var conDocs = el('input', { type: 'checkbox', class: 'opt-chk' });
         var adic = chipsCorreo('', o.urlSugerir, 'Escriba un correo o nombre y elija de la lista');
         var error = el('p', { class: 'field-e' });
         var ayuda = el('p', { class: 'field-h' });
+        var estM = el('span', { class: 'opt-est' }), estD = el('span', { class: 'opt-est' });
         function texto() {
+            estM.textContent = mismos.checked ? 'Sí' : 'No'; estM.className = 'opt-est ' + (mismos.checked ? 'on' : 'off');
+            estD.textContent = conDocs.checked ? 'Sí' : 'No'; estD.className = 'opt-est ' + (conDocs.checked ? 'on' : 'off');
             ayuda.textContent = mismos.checked
                 ? 'Se envía el estado actual de la solicitud a todos los que ya recibieron avisos de ella (solicitante, Coordinación, Vigilancia y copias), más los correos que agregue.'
                 : 'Se envía el estado actual de la solicitud solo a los correos que indique abajo (obligatorio al menos uno).';
         }
-        mismos.addEventListener('change', texto); texto();
+        mismos.addEventListener('change', texto); conDocs.addEventListener('change', texto);
+
+        // Archivos extra: solo viajan en este correo (no pasan a ser documentos de la solicitud).
+        var EXT = ['pdf', 'doc', 'docx', 'xls', 'xlsx'], MAX_EXTRA = 5, MAX_B = 5 * 1024 * 1024;
+        var extras = [], lista = el('ul', { class: 'plist' }), errExtra = el('p', { class: 'field-e' });
+        var entrada = el('input', { type: 'file', multiple: true, hidden: true, accept: '.pdf,.doc,.docx,.xls,.xlsx' });
+        function kb(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+        function pintarExtras() {
+            lista.textContent = '';
+            extras.forEach(function (f, i) {
+                lista.appendChild(el('li', {}, [el('div', { class: 'plist-m' }, [el('div', { class: 'pn', text: f.name }), el('div', { class: 'field-h', text: kb(f.size) })]),
+                    CAF.btn({ icono: 'papelera', texto: 'Quitar', clase: 'btn-sm btn-danger-o', onclick: function () { extras.splice(i, 1); errExtra.textContent = ''; pintarExtras(); } })]));
+            });
+            if (!extras.length) lista.appendChild(el('li', {}, [el('span', { class: 'vacio', text: 'Sin archivos adicionales.' })]));
+            botonExtra.disabled = extras.length >= MAX_EXTRA;
+        }
+        var botonExtra = CAF.btn({ icono: 'adjunto', texto: 'Añadir archivos', modo: 'texto', clase: 'btn-sm', onclick: function () { entrada.click(); } });
+        entrada.addEventListener('change', function () {
+            errExtra.textContent = '';
+            Array.prototype.forEach.call(entrada.files, function (f) {
+                var n = f.name || '', p = n.lastIndexOf('.'), ext = p > 0 ? n.slice(p + 1).toLowerCase() : '', e = null;
+                if (EXT.indexOf(ext) < 0) e = '«' + n + '»: solo PDF, Word (DOC, DOCX) y Excel (XLS, XLSX).';
+                else if (!f.size) e = '«' + n + '» está vacío.';
+                else if (f.size > MAX_B) e = '«' + n + '» supera el máximo de 5 MB.';
+                else if (extras.length >= MAX_EXTRA) e = 'Máximo ' + MAX_EXTRA + ' archivos adicionales.';
+                else if (extras.some(function (x) { return x.name === f.name && x.size === f.size; })) e = '«' + n + '» ya está en la lista.';
+                if (e) { errExtra.textContent = (errExtra.textContent ? errExtra.textContent + ' ' : '') + e; return; }
+                extras.push(f);
+            });
+            entrada.value = ''; pintarExtras();
+        });
+        pintarExtras(); texto();
+
+        function opcion(chk, est, titulo, detalle) {
+            return el('label', { class: 'opt-card' }, [chk, el('span', { class: 'opt-t' }, [el('b', { text: titulo }), el('span', { class: 'field-h', text: detalle })]), est]);
+        }
         var cuerpo = el('div', { class: 'stack' }, [
-            el('label', { class: 'chk' }, [mismos, el('span', { text: 'Reenviar a los mismos destinatarios' })]), ayuda,
-            el('label', { class: 'field' }, [el('span', { class: 'field-l', text: 'Correos adicionales' }), adic]), error]);
+            opcion(mismos, estM, 'Reenviar a los mismos destinatarios', 'Quienes ya recibieron avisos de esta solicitud.'), ayuda,
+            el('label', { class: 'field' }, [el('span', { class: 'field-l', text: 'Correos adicionales' }), adic]),
+            opcion(conDocs, estD, 'Incluir los documentos de la solicitud', 'Se adjuntan al correo los documentos que tiene la solicitud (hasta 20 MB en total).'),
+            el('div', { class: 'stack' }, [el('span', { class: 'field-l', text: 'Archivos adicionales para este correo (opcional)' }),
+                el('p', { class: 'field-h', text: 'Solo viajan en este correo; no se agregan a la solicitud. Hasta ' + MAX_EXTRA + ' archivos de 5 MB: PDF, Word y Excel.' }),
+                lista, errExtra, el('div', { class: 'row-end' }, [botonExtra]), entrada]),
+            error]);
+
+        // Sube un archivo extra a la vez; devuelve el primer error o null
+        function subirExtras(token) {
+            var cadena = Promise.resolve(null);
+            extras.forEach(function (f) {
+                cadena = cadena.then(function (fallo) {
+                    if (fallo) return fallo;
+                    var fd = new FormData(); fd.append('solicitudId', o.solicitudId); fd.append('token', token); fd.append('archivo', f, f.name);
+                    var ti = document.querySelector('input[name="__RequestVerificationToken"]');
+                    return fetch(o.urlReenviar.replace(/Reenviar$/, 'AdjuntarReenvio'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'RequestVerificationToken': ti ? ti.value : '', 'X-Requested-With': 'fetch' } })
+                        .then(function (r) { return r.json(); })
+                        .then(function (r) { return r.success ? null : '«' + f.name + '»: ' + errores(r); })
+                        .catch(function () { return '«' + f.name + '»: no se pudo subir el archivo.'; });
+                });
+            });
+            return cadena;
+        }
+        function nuevoToken() {
+            var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a);
+            return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        }
+        var enviando = false;
         CAF.modal('Reenviar correo', cuerpo, [
             { texto: 'Cancelar', onclick: function (c) { c(); } },
             { texto: 'Reenviar', tipo: 'primary', onclick: function (c) {
+                if (enviando) return;
                 error.textContent = '';
                 if (!mismos.checked && !adic.value.trim()) { error.textContent = 'Si no reenvía a los mismos destinatarios, indique al menos un correo adicional.'; return; }
-                CAF.pedir(o.urlReenviar, { method: 'POST', body: { solicitudId: o.solicitudId, mismos: mismos.checked, adicionales: adic.value } }).then(function (r) {
-                    if (!r.success) { error.textContent = errores(r); return; }
-                    c(); CAF.aviso(r.message || 'Reenvío en cola.'); despues(); if (o.alReenviar) o.alReenviar();
+                enviando = true;
+                var token = extras.length ? nuevoToken() : '';
+                (extras.length ? subirExtras(token) : Promise.resolve(null)).then(function (fallo) {
+                    if (fallo) { enviando = false; error.textContent = fallo; return; }
+                    return CAF.pedir(o.urlReenviar, { method: 'POST', body: { solicitudId: o.solicitudId, mismos: mismos.checked, adicionales: adic.value, conAdjuntos: conDocs.checked, token: token } }).then(function (r) {
+                        enviando = false;
+                        if (!r.success) { error.textContent = errores(r); return; }
+                        c(); CAF.aviso(r.message || 'Reenvío en cola.'); despues(); if (o.alReenviar) o.alReenviar();
+                    });
                 });
             } }
-        ]);
+        ], 'ancho');
     }
 
     // Panel «Correos» del detalle: cada aviso de la solicitud con su resultado (solo dentro del sistema; nada de esto va en el correo)

@@ -72,6 +72,8 @@ CREATE OR REPLACE PROCEDURE "ERP_CAF_SOLICITUD_CORREO_REENVIAR"(
     IN    "HV_ID_Solicitud"   BIGINT,
     IN    "HV_Mismos"         CHAR(1),
     IN    "HV_Adicionales"    VARCHAR(2000),
+    IN    "HV_Con_Adjuntos"   CHAR(1),          -- 'Y' = lleva los documentos de la solicitud (D-289)
+    IN    "HV_Token"          VARCHAR(40),      -- archivos extra subidos con ERP_CAF_CORREO_ADJUNTO_AGREGAR (vacío = ninguno)
     INOUT "HV_Destinatarios"  VARCHAR(2000) DEFAULT NULL,
     INOUT "HV_Codigo_Resp"    INT DEFAULT NULL,
     INOUT "HV_Mensaje"        VARCHAR(250) DEFAULT NULL
@@ -88,8 +90,12 @@ DECLARE
     lv_cor     VARCHAR(200);
     lv_c       INT;
     lv_m       VARCHAR(250);
+    lv_con     CHAR(1) := CASE WHEN UPPER(COALESCE("HV_Con_Adjuntos", 'N')) = 'Y' THEN 'Y' ELSE 'N' END;
+    lv_tok     VARCHAR(40) := TRIM(COALESCE("HV_Token", ''));
+    lv_idc     BIGINT;
+    lv_extra   INT := 0;
 BEGIN
-    -- V1.0 2026-11-19
+    -- V1.0 2026-11-19. V1.1 2026-12-04 (D-289): HV_Con_Adjuntos y HV_Token (archivos extra solo para este correo).
     "HV_Codigo_Resp" := 500;
     "HV_Mensaje"     := 'Error interno en ERP_CAF_SOLICITUD_CORREO_REENVIAR';
     "HV_Destinatarios" := NULL;
@@ -155,13 +161,24 @@ BEGIN
         SELECT U."Nombres" || ' ' || U."Apellido_Paterno", U."Correo" INTO lv_nom, lv_cor
           FROM "CAF_GOVERNANCE"."Usuario" U WHERE U."ID_Usuario" = "HV_UsuarioID";
 
-        INSERT INTO "CAF_Correo_Pendiente" ("Tipo","ID_Solicitud","Destinatarios","Asunto","Cuerpo","UsuarioID_Create")
+        INSERT INTO "CAF_Correo_Pendiente" ("Tipo","ID_Solicitud","Destinatarios","Asunto","Cuerpo","Con_Adjuntos","UsuarioID_Create")
         VALUES ('SOLICITUD_REENVIO', "HV_ID_Solicitud", lv_lista, LEFT('Reenvío de la solicitud ' || lv_cod, 500),
                 'Este aviso fue reenviado manualmente por ' || COALESCE(lv_nom, 'un usuario') || '.' || CHR(10)
-                || 'Muestra el estado de la solicitud al momento del reenvío.', "HV_UsuarioID");
+                || 'Muestra el estado de la solicitud al momento del reenvío.', lv_con, "HV_UsuarioID")
+        RETURNING "ID_Correo_Pendiente" INTO lv_idc;
+
+        -- Archivos extra: solo los que subió esta misma persona para esta solicitud con este token y aún no están en otro correo
+        IF lv_tok <> '' THEN
+            UPDATE "CAF_Correo_Adjunto" SET "ID_Correo_Pendiente" = lv_idc, "UsuarioID_Update" = "HV_UsuarioID", "UpdateDate" = CURRENT_TIMESTAMP
+             WHERE "Token" = lv_tok AND "ID_Solicitud" = "HV_ID_Solicitud" AND "UsuarioID_Create" = "HV_UsuarioID"
+               AND "ID_Correo_Pendiente" IS NULL AND "Eliminado" = 'N';
+            GET DIAGNOSTICS lv_extra = ROW_COUNT;
+        END IF;
 
         CALL "ERP_CAF_EVENTO_REGISTRAR"('SOLICITUD', "HV_ID_Solicitud", "HV_ID_Solicitud", 'CORREO_REENVIAR',
-             'Reenvió el correo con el estado actual a: ' || lv_lista || CASE WHEN lv_mismos = 'N' THEN ' (solo a los correos indicados)' ELSE '' END,
+             'Reenvió el correo con el estado actual a: ' || lv_lista || CASE WHEN lv_mismos = 'N' THEN ' (solo a los correos indicados)' ELSE '' END
+             || CASE WHEN lv_con = 'Y' THEN ' · con los documentos de la solicitud' ELSE '' END
+             || CASE WHEN lv_extra > 0 THEN ' · con ' || lv_extra || ' archivo(s) adicional(es)' ELSE '' END,
              "HV_UsuarioID", lv_c, lv_m);
         IF lv_c <> 100 THEN RAISE EXCEPTION 'evento: %', lv_m; END IF;
 
@@ -172,5 +189,100 @@ BEGIN
         "HV_Codigo_Resp" := 500;
         "HV_Mensaje"     := 'Error interno en ERP_CAF_SOLICITUD_CORREO_REENVIAR';
     END;
+END;
+$$;
+
+-- -----------------------------------------------------------------------------
+-- 3. ERP_CAF_CORREO_ADJUNTO_AGREGAR   (D-289)
+--    Sube un archivo EXTRA para un reenvío manual (todavía sin correo: queda atado al token). Lo puede subir quien ve la solicitud.
+--    Máximo 5 archivos y 15 MB por token, 5 MB por archivo; PDF, Word o Excel. 404 | 400 validación | 409 tope
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE "ERP_CAF_CORREO_ADJUNTO_AGREGAR"(
+    IN    "HV_UsuarioID"       BIGINT,
+    IN    "HV_ID_Solicitud"    BIGINT,
+    IN    "HV_Token"           VARCHAR(40),
+    IN    "HV_Nombre_Archivo"  VARCHAR(500),
+    IN    "HV_Tipo_Contenido"  VARCHAR(100),
+    IN    "HV_Contenido"       BYTEA,
+    INOUT "HV_ID_Result"       BIGINT DEFAULT NULL,
+    INOUT "HV_Codigo_Resp"     INT DEFAULT NULL,
+    INOUT "HV_Mensaje"         VARCHAR(250) DEFAULT NULL
+)
+LANGUAGE plpgsql SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
+DECLARE
+    lv_tok    VARCHAR(40) := TRIM(COALESCE("HV_Token", ''));
+    lv_nombre VARCHAR(500);
+    lv_ext    VARCHAR(10);
+    lv_n      INT := 0;
+    lv_tot    BIGINT := 0;
+BEGIN
+    -- V1.0 2026-12-04
+    "HV_Codigo_Resp" := 500;
+    "HV_Mensaje"     := 'Error interno en ERP_CAF_CORREO_ADJUNTO_AGREGAR';
+    "HV_ID_Result"   := 0;
+    BEGIN
+        IF "HV_UsuarioID" IS NULL OR "HV_UsuarioID" <= 0 THEN
+            "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'Usuario no válido.'; RETURN;
+        END IF;
+        IF "ERP_CAF_FN_SOLICITUD_VISIBLE"("HV_UsuarioID", "HV_ID_Solicitud") <> 'Y' THEN
+            "HV_Codigo_Resp" := 404; "HV_Mensaje" := 'La solicitud no existe o no puede verla.'; RETURN;
+        END IF;
+        IF LENGTH(lv_tok) < 8 THEN
+            "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'Falta el identificador del reenvío.'; RETURN;
+        END IF;
+        lv_nombre := TRIM(REGEXP_REPLACE(COALESCE("HV_Nombre_Archivo", ''), '^.*[\/]', ''));
+        lv_nombre := REGEXP_REPLACE(lv_nombre, '[[:cntrl:]]', '', 'g');
+        IF LENGTH(lv_nombre) = 0 OR LENGTH(lv_nombre) > 200 THEN
+            "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'El nombre del archivo debe tener entre 1 y 200 caracteres.'; RETURN;
+        END IF;
+        lv_ext := LOWER(SUBSTRING(lv_nombre FROM '\.([^.]+)$'));
+        IF lv_ext IS NULL OR lv_ext NOT IN ('pdf','doc','docx','xls','xlsx') THEN
+            "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'Solo se permiten archivos PDF, Word (DOC, DOCX) y Excel (XLS, XLSX).'; RETURN;
+        END IF;
+        IF "HV_Contenido" IS NULL OR LENGTH("HV_Contenido") = 0 THEN
+            "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'El archivo está vacío.'; RETURN;
+        END IF;
+        IF LENGTH("HV_Contenido") > 5242880 THEN
+            "HV_Codigo_Resp" := 400; "HV_Mensaje" := 'El archivo supera el máximo de 5 MB.'; RETURN;
+        END IF;
+        SELECT COUNT(*), COALESCE(SUM("Tamano_Bytes"), 0) INTO lv_n, lv_tot FROM "CAF_Correo_Adjunto"
+         WHERE "Token" = lv_tok AND "ID_Solicitud" = "HV_ID_Solicitud" AND "UsuarioID_Create" = "HV_UsuarioID" AND "Eliminado" = 'N';
+        IF lv_n >= 5 THEN
+            "HV_Codigo_Resp" := 409; "HV_Mensaje" := 'Un reenvío admite como máximo 5 archivos adicionales.'; RETURN;
+        END IF;
+        IF lv_tot + LENGTH("HV_Contenido") > 15728640 THEN
+            "HV_Codigo_Resp" := 409; "HV_Mensaje" := 'Los archivos adicionales no pueden sumar más de 15 MB.'; RETURN;
+        END IF;
+
+        INSERT INTO "CAF_Correo_Adjunto" ("ID_Solicitud","Token","Nombre_Archivo","Extension","Tipo_Contenido","Tamano_Bytes","Hash_SHA256","Contenido","UsuarioID_Create")
+        VALUES ("HV_ID_Solicitud", lv_tok, lv_nombre, lv_ext, LEFT(COALESCE("HV_Tipo_Contenido", 'application/octet-stream'), 100),
+                LENGTH("HV_Contenido"), ENCODE(SHA256("HV_Contenido"), 'hex'), "HV_Contenido", "HV_UsuarioID")
+        RETURNING "ID_Correo_Adjunto" INTO "HV_ID_Result";
+
+        "HV_Codigo_Resp" := 100;
+        "HV_Mensaje"     := 'Archivo preparado para el reenvío.';
+    EXCEPTION WHEN OTHERS THEN
+        "HV_Codigo_Resp" := 500;
+        "HV_Mensaje"     := 'Error interno en ERP_CAF_CORREO_ADJUNTO_AGREGAR';
+    END;
+END;
+$$;
+
+-- -----------------------------------------------------------------------------
+-- 4. ERP_CAF_CORREO_ADJUNTO_LISTAR   (D-289; solo el sistema, para armar el correo)
+--    Archivos extra de un correo ya creado, con contenido.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION "ERP_CAF_CORREO_ADJUNTO_LISTAR"("HV_UsuarioID" BIGINT, "HV_ID_Correo_Pendiente" BIGINT)
+RETURNS TABLE ("ID_Correo_Adjunto" BIGINT, "Nombre_Archivo" VARCHAR, "Extension" VARCHAR, "Tipo_Contenido" VARCHAR, "Contenido" BYTEA)
+LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
+#variable_conflict use_column
+BEGIN
+    -- V1.0 2026-12-04
+    IF "HV_UsuarioID" IS NULL OR "HV_UsuarioID" <> 0 THEN RETURN; END IF;
+    RETURN QUERY
+    SELECT A."ID_Correo_Adjunto", CAST(A."Nombre_Archivo" AS VARCHAR), CAST(A."Extension" AS VARCHAR), CAST(A."Tipo_Contenido" AS VARCHAR), A."Contenido"
+      FROM "CAF_Correo_Adjunto" A
+     WHERE A."ID_Correo_Pendiente" = "HV_ID_Correo_Pendiente" AND A."Eliminado" = 'N'
+     ORDER BY A."ID_Correo_Adjunto";
 END;
 $$;

@@ -197,6 +197,12 @@ input.ro,input[readonly]{background:var(--sf2);color:var(--muted)}input.big{min-
 .toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:90;width:min(560px,calc(100vw - 32px))}
 .toast{padding:12px 16px;border-radius:10px;font-size:14px;font-weight:500;box-shadow:var(--shadow)}.t-ok{background:#123B34;color:#E6F4F1}.t-warn{background:#4A3510;color:#FFE7B8}
 .modal-normal{max-width:560px}.modal-ancho{max-width:860px}
+/* Opciones destacadas de la ventana de reenvío */
+.opt-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--card,#fff)}
+.opt-card:hover{border-color:var(--accent,#0f766e)}
+.opt-chk{width:20px;height:20px;flex:none;accent-color:var(--accent,#0f766e);cursor:pointer}
+.opt-t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.opt-t b{font-size:15px}
+.opt-est{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;flex:none}.opt-est.on{background:#123B34;color:#E6F4F1}.opt-est.off{background:#e5e7eb;color:#4b5563}
 /* Visor de documentos (CAF.visor) */
 .visor-back{align-items:center;padding:16px}
 .visor{width:min(1000px,100%);height:min(92vh,900px);display:flex;flex-direction:column;overflow:hidden}

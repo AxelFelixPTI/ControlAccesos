@@ -29,4 +29,16 @@ public sealed class Dto_Correo_Pendiente
     public string? Responder_A_Nombre { get; set; }
     /// <summary>Solo SOLICITUD_VIGILANCIA: las personas (ID_Solicitud_Persona, separadas por coma) que ese aviso autoriza.</summary>
     public string? IDs_Personas { get; set; }
+    /// <summary>Solo SOLICITUD_REENVIO: el reenvío lleva los documentos de la solicitud como adjuntos (D-289).</summary>
+    public bool Con_Adjuntos { get; set; }
+}
+
+/// <summary>D-289: archivo extra que quien reenvía añadió solo para ese correo · ERP_CAF_CORREO_ADJUNTO_LISTAR (con contenido).</summary>
+public sealed class Dto_Correo_Archivo_Extra
+{
+    public long ID_Correo_Adjunto { get; set; }
+    public string Nombre_Archivo { get; set; } = string.Empty;
+    public string Extension { get; set; } = string.Empty;
+    public string Tipo_Contenido { get; set; } = string.Empty;
+    public byte[] Contenido { get; set; } = Array.Empty<byte>();
 }

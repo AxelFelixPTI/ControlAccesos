@@ -6,6 +6,7 @@
 // ============================================================
 
 using Application.Contracts.ControlAccesos;
+using Application.Services.ControlAccesos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Results;
@@ -47,10 +48,24 @@ public sealed class CorreosSolicitudController : Controller
         });
     }
 
+    /// <summary>D-289: sube un archivo extra para un reenvío (queda atado al token hasta que se confirma el reenvío). Una petición por archivo.</summary>
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(7 * 1024 * 1024)]
+    public async Task<IActionResult> AdjuntarReenvio(long solicitudId, string? token, IFormFile? archivo, CancellationToken ct)
+    {
+        if (archivo is null || archivo.Length == 0) return Json(new { success = false, message = "Seleccione un archivo." });
+        if (archivo.Length > ValidadorAdjuntos.MaxBytes)
+            return Json(new { success = false, message = $"«{ValidadorAdjuntos.LimpiarNombre(archivo.FileName)}» supera el máximo de {ValidadorAdjuntos.MaxBytes / (1024 * 1024)} MB." });
+        byte[] bytes;
+        await using (var ms = new MemoryStream((int)archivo.Length)) { await archivo.CopyToAsync(ms, ct); bytes = ms.ToArray(); }
+        var r = await _correos.CorreoAdjuntoAgregarAsync(User.UsuarioId(), solicitudId, token ?? string.Empty, archivo.FileName, bytes, ct);
+        if (!r.Success) return Json(new { success = false, message = r.Message, errors = r.Errors.Select(e => new { field = e.Field, message = e.Message }) });
+        return Json(new { success = true, message = r.Message });
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Reenviar([FromBody] ReenviarCorreoVM m, CancellationToken ct)
     {
-        var r = await _correos.SolicitudReenviarAsync(User.UsuarioId(), m.SolicitudId, m.Mismos, m.Adicionales, ct);
+        var r = await _correos.SolicitudReenviarAsync(User.UsuarioId(), m.SolicitudId, m.Mismos, m.Adicionales, m.ConAdjuntos, m.Token, ct);
         if (!r.Success) return Json(new { success = false, message = r.Message });
         return Json(new { success = true, message = r.Message, destinatarios = r.Data });
     }
@@ -62,4 +77,8 @@ public sealed class ReenviarCorreoVM
     /// <summary>true = a los mismos destinatarios; false = solo a los correos adicionales.</summary>
     public bool Mismos { get; set; } = true;
     public string? Adicionales { get; set; }
+    /// <summary>true = el reenvío lleva los documentos de la solicitud como adjuntos (D-289).</summary>
+    public bool ConAdjuntos { get; set; }
+    /// <summary>Identificador de los archivos extra subidos antes con AdjuntarReenvio (vacío = ninguno).</summary>
+    public string? Token { get; set; }
 }

@@ -151,7 +151,39 @@ public sealed class Repo_Correo : RepoHelpers, IRepo_Correo
         }
     }
 
-    public async Task<ResultSp<string>> SolicitudCorreoReenviarAsync(long usuarioId, long solicitudId, bool mismos, string? adicionales, CancellationToken ct = default)
+    public Task<ResultSp<long>> CorreoAdjuntoAgregarAsync(long usuarioId, long solicitudId, string token, string nombreArchivo, string tipoContenido, byte[] contenido, CancellationToken ct = default)
+        => _exec.EjecutarEscrituraConIdAsync(
+            clave: Conn, procedimiento: "ERP_CAF_CORREO_ADJUNTO_AGREGAR", columnaId: "HV_ID_Result",
+            bind: p =>
+            {
+                AddLongReq(p, "HV_UsuarioID", usuarioId);
+                AddLongReq(p, "HV_ID_Solicitud", solicitudId);
+                AddStrReq(p, "HV_Token", token);
+                AddStrReq(p, "HV_Nombre_Archivo", nombreArchivo);
+                AddStr(p, "HV_Tipo_Contenido", tipoContenido);
+                AddBytesReq(p, "HV_Contenido", contenido);
+            }, ct: ct);
+
+    public async Task<Result<List<Dto_Correo_Archivo_Extra>>> CorreoAdjuntosListarAsync(long correoId, CancellationToken ct = default)
+    {
+        try
+        {
+            var lista = await _exec.EjecutarLecturaAsync(Conn, "ERP_CAF_CORREO_ADJUNTO_LISTAR",
+                p => { AddLongReq(p, "HV_UsuarioID", 0); AddLongReq(p, "HV_ID_Correo_Pendiente", correoId); },
+                rd => new Dto_Correo_Archivo_Extra
+                {
+                    ID_Correo_Adjunto = RdLong(rd, "ID_Correo_Adjunto"), Nombre_Archivo = RdStr(rd, "Nombre_Archivo"), Extension = RdStr(rd, "Extension"),
+                    Tipo_Contenido = RdStr(rd, "Tipo_Contenido"), Contenido = RdBytes(rd, "Contenido"),
+                }, ct);
+            return Result<List<Dto_Correo_Archivo_Extra>>.Ok(lista);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Result<List<Dto_Correo_Archivo_Extra>>.Fail(ex.InnerException?.Message ?? ex.Message);
+        }
+    }
+
+    public async Task<ResultSp<string>> SolicitudCorreoReenviarAsync(long usuarioId, long solicitudId, bool mismos, string? adicionales, bool conAdjuntos, string? token, CancellationToken ct = default)
     {
         var r = await _exec.EjecutarEscrituraConSalidasAsync(
             clave: Conn, procedimiento: "ERP_CAF_SOLICITUD_CORREO_REENVIAR", columnasSalida: new[] { "HV_Destinatarios" },
@@ -161,6 +193,8 @@ public sealed class Repo_Correo : RepoHelpers, IRepo_Correo
                 AddLongReq(p, "HV_ID_Solicitud", solicitudId);
                 AddStrReq(p, "HV_Mismos", mismos ? "Y" : "N");
                 AddStr(p, "HV_Adicionales", adicionales);
+                AddStrReq(p, "HV_Con_Adjuntos", conAdjuntos ? "Y" : "N");
+                AddStr(p, "HV_Token", token);
             }, ct: ct);
         if (!r.Ok || r.Data is null) return ResultSp<string>.Fail(r.Codigo, r.Mensaje);
         return ResultSp<string>.Success(Convert.ToString(r.Data["HV_Destinatarios"]) ?? string.Empty, r.Mensaje);
@@ -228,6 +262,7 @@ public sealed class Repo_Correo : RepoHelpers, IRepo_Correo
         Responder_A         = RdStrN(rd, "Responder_A"),
         Responder_A_Nombre  = RdStrN(rd, "Responder_A_Nombre"),
         IDs_Personas        = RdStrN(rd, "IDs_Personas"),
+        Con_Adjuntos        = RdStrN(rd, "Con_Adjuntos") == "Y",
     };
 
     private static Dto_Correo_Solicitud MapCorreo_Solicitud(DbDataReader rd) => new()
