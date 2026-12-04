@@ -4,6 +4,8 @@ Actualizado: 2026-11-20
 
 ## Dónde estamos
 
+- **2026-12-04 · D-288: archivos en Google Drive** (script 53, SP `SP_CAF_ARCHIVO_DRIVE_ALL`, `IAlmacenArchivos`, guardado provisional en la base si Drive falla, botón de traslado en Catálogos). Modo por defecto `BaseDatos`. Falta probar en navegador (P-192). Ver D-288.
+
 - **2026-12-04 · D-288: archivos en Google Drive** (script 53, SP `SP_CAF_ARCHIVO_DRIVE_ALL`, `IAlmacenArchivos`, guardado provisional en la base si Drive falla, botón de traslado en Catálogos). Modo por defecto `BaseDatos`. Pendiente probar en navegador. Ver D-288.
 
 - **2026-11-27 · D-276: flujo DESPACHO, capa de base de datos lista** (script 46, SP nuevos y ajustados, 92 pruebas propias; todas las suites en verde). Falta .NET/web. Ver D-276.
