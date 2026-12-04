@@ -11,5 +11,7 @@ public interface IRepo_Archivo
     Task<ResultSp> MarcarDriveAsync(string origen, long id, string driveArchivoId, long usuarioId, CancellationToken ct = default);
     /// <summary>Archivos que siguen en la base, con contenido (solo administradores). desdeId: solo los de id mayor.</summary>
     Task<Result<List<Dto_Archivo_Pendiente>>> PendientesAsync(long usuarioId, string origen, long desdeId, int limite, CancellationToken ct = default);
+    /// <summary>Código y nombre de la carpeta de Drive de una solicitud; null si la solicitud no existe.</summary>
+    Task<Result<Dto_Archivo_Carpeta?>> CarpetaSolicitudAsync(long solicitudId, CancellationToken ct = default);
     Task<Result<List<Dto_Archivo_Resumen>>> ResumenAsync(long usuarioId, CancellationToken ct = default);
 }

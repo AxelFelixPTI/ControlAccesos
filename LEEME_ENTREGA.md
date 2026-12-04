@@ -14,3 +14,9 @@ Con la app de Google en modo Prueba el token de renovación caduca a los 7 días
 
 ## Probado / no probado
 Ver D-288 en `DECISIONES_ARRANQUE.md`. Suites SQL en verde (ESCRITURA 1058/1058; LECTURA 216/217 por la prueba 185 ya conocida), compilación sin errores y subida/lectura reales contra Drive. Falta recorrer la web en navegador (P-192).
+
+## Ajuste D-288b · Subcarpetas en Drive
+- Adjuntos: `ControlAccesos/Adjuntos/SOL-00512 - EMPRESA - Tipo de ingreso - 2026-12-04` (contratista: `fecha a fecha`). Documentos de ingreso: `ControlAccesos/DocumentosIngreso/2026-12-04`.
+- Si la carpeta de la solicitud ya existe, solo se agrega el archivo; si cambió la empresa o las fechas, se renombra.
+- Para aplicarlo en una base existente: `restaurar_bd.ps1 -SoloRutinas` (función nueva `ERP_CAF_ARCHIVO_CARPETA_SOLICITUD`; sin script nuevo).
+- Probado: compilación, nombres en PostgreSQL y Drive real (reutiliza y renombra). Falta: correo con adjuntos en Drive, documentos de ingreso en navegador, ESCRITURA en base limpia.

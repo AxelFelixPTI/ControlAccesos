@@ -109,6 +109,39 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
+-- ERP_CAF_ARCHIVO_CARPETA_SOLICITUD   nombre de la carpeta de Drive de una solicitud (D-288b):
+--   «SOL-00512 - EMPRESA - Tipo de ingreso - 2026-12-04»  (un solo día)   o   «... - 2026-12-04 a 2026-12-18»  (contratista: intervalo)
+-- Codigo = «SOL-00512», que identifica la carpeta aunque cambien la empresa o las fechas. Sin filas si la solicitud no existe.
+-- Solo devuelve texto de nombre (sin datos personales); la usa el servidor al guardar y al trasladar archivos.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION "ERP_CAF_ARCHIVO_CARPETA_SOLICITUD"("HV_ID_Solicitud" BIGINT)
+RETURNS TABLE ("Codigo" VARCHAR, "Carpeta" VARCHAR)
+LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
+#variable_conflict use_column
+DECLARE
+    lv_cod VARCHAR; lv_emp VARCHAR; lv_tipo VARCHAR; lv_d1 DATE; lv_d2 DATE; lv_f VARCHAR;
+BEGIN
+    -- V1.0 2026-12-04 (D-288b)
+    SELECT COALESCE(S."Codigo", 'SOL-' || LPAD(CAST(S."ID_Solicitud" AS VARCHAR), 5, '0')), S."Empresa_Visitante", T."Descripcion", CAST(S."Fecha_Hora_Prevista" AS DATE)
+      INTO lv_cod, lv_emp, lv_tipo, lv_d1
+      FROM "CAF_Solicitud" S JOIN "Catalogo_Tipo_Acceso" T ON T."ID_Catalogo_Tipo_Acceso" = S."ID_Catalogo_Tipo_Acceso"
+     WHERE S."ID_Solicitud" = "HV_ID_Solicitud";
+    IF lv_cod IS NULL THEN RETURN; END IF;
+    lv_d2 := lv_d1;
+    SELECT MIN(D."Fecha"), MAX(D."Fecha") INTO lv_d1, lv_d2 FROM "CAF_Solicitud_Dia" D WHERE D."ID_Solicitud" = "HV_ID_Solicitud" AND D."Eliminado" = 'N';
+    IF lv_d1 IS NULL THEN
+        SELECT CAST(S."Fecha_Hora_Prevista" AS DATE) INTO lv_d1 FROM "CAF_Solicitud" S WHERE S."ID_Solicitud" = "HV_ID_Solicitud";
+        lv_d2 := lv_d1;
+    END IF;
+    lv_f := CASE WHEN lv_d1 = lv_d2 THEN TO_CHAR(lv_d1, 'YYYY-MM-DD') ELSE TO_CHAR(lv_d1, 'YYYY-MM-DD') || ' a ' || TO_CHAR(lv_d2, 'YYYY-MM-DD') END;
+    -- sin «/» ni «\» (separan carpetas) y empresa acortada
+    RETURN QUERY SELECT CAST(lv_cod AS VARCHAR),
+        CAST(lv_cod || ' - ' || LEFT(TRIM(REPLACE(REPLACE(COALESCE(lv_emp, ''), '/', '-'), '\', '-')), 60) || ' - '
+             || TRIM(REPLACE(REPLACE(COALESCE(lv_tipo, ''), '/', '-'), '\', '-')) || ' - ' || lv_f AS VARCHAR);
+END;
+$$;
+
+-- -----------------------------------------------------------------------------
 -- ERP_CAF_ARCHIVO_RESUMEN   solo administradores: una fila por origen
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION "ERP_CAF_ARCHIVO_RESUMEN"("HV_UsuarioID" BIGINT)

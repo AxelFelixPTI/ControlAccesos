@@ -38,8 +38,8 @@ public sealed class Srv_Documento_Ingreso : ISrv_Documento_Ingreso
             var mensaje = sp.Mensaje;
             if (_archivos.DriveActivo)
             {
-                var enDrive = await _archivos.PasarADriveAsync(OrigenArchivo.DocIngreso, sp.Data!, CarpetasArchivos.DocumentosIngreso,
-                    Srv_Archivo.NombreEnDrive("F" + fecha.Date.ToString("yyyyMMdd"), sp.Data!, nombre), tc, contenido, usuarioId, ct).ConfigureAwait(false);
+                var enDrive = await _archivos.PasarADriveAsync(OrigenArchivo.DocIngreso, sp.Data!, _archivos.CarpetaDocumentoIngreso(fecha.Date),
+                    Srv_Archivo.NombreEnDrive(sp.Data!, nombre), tc, contenido, usuarioId, ct).ConfigureAwait(false);
                 if (!enDrive) mensaje = $"{mensaje} {AvisoArchivo.Provisional}";
             }
             return Result<long>.Ok(sp.Data!, mensaje);

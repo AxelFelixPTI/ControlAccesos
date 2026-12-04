@@ -20,10 +20,29 @@ public sealed class Srv_Archivo : ISrv_Archivo
 
     public bool DriveActivo => _almacen.DriveActivo;
 
-    /// <summary>Nombre del archivo en Drive: «S12_345_Nombre.pdf» (referencia, id y nombre); sirve para ubicarlo aunque se pierda la base.</summary>
-    public static string NombreEnDrive(string referencia, long id, string nombre) => $"{referencia}_{id}_{nombre}";
+    /// <summary>Nombre del archivo en Drive: «345_Nombre.pdf» (id y nombre); la carpeta ya dice a qué solicitud o día pertenece.</summary>
+    public static string NombreEnDrive(long id, string nombre) => $"{id}_{nombre}";
 
-    public async Task<bool> PasarADriveAsync(string origen, long id, string carpeta, string nombreEnDrive, string tipoContenido, byte[] contenido, long usuarioId, CancellationToken ct = default)
+    public CarpetaDestino CarpetaDocumentoIngreso(DateTime fecha)
+        => new($"{CarpetasArchivos.DocumentosIngreso}/{fecha:yyyy-MM-dd}");
+
+    public async Task<CarpetaDestino> CarpetaAdjuntoAsync(long solicitudId, CancellationToken ct = default)
+    {
+        try
+        {
+            var r = await _repo.CarpetaSolicitudAsync(solicitudId, ct).ConfigureAwait(false);
+            if (r.Success && r.Data is not null && r.Data.Codigo.Length > 0)
+                return new CarpetaDestino($"{CarpetasArchivos.Adjuntos}/{r.Data.Carpeta}", r.Data.Codigo);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "ARCHIVO carpeta de la solicitud {ID}: se usa el nombre corto.", solicitudId);
+        }
+        var cod = "SOL-" + solicitudId.ToString("D5");   // respaldo: el archivo igual va a la carpeta de su solicitud
+        return new CarpetaDestino($"{CarpetasArchivos.Adjuntos}/{cod}", cod);
+    }
+
+    public async Task<bool> PasarADriveAsync(string origen, long id, CarpetaDestino carpeta, string nombreEnDrive, string tipoContenido, byte[] contenido, long usuarioId, CancellationToken ct = default)
     {
         if (!_almacen.DriveActivo) return false;
         try
@@ -54,6 +73,17 @@ public sealed class Srv_Archivo : ISrv_Archivo
     public Task<Result<List<Dto_Archivo_Resumen>>> ResumenAsync(long usuarioId, CancellationToken ct = default)
         => _repo.ResumenAsync(usuarioId, ct);
 
+    /// <summary>Referencia que devuelve ERP_CAF_ARCHIVO_PENDIENTES: «S&lt;id solicitud&gt;» (adjunto) o «F&lt;aaaammdd&gt;» (documento de ingreso).</summary>
+    private async Task<CarpetaDestino> CarpetaDePendienteAsync(string origen, string referencia, CancellationToken ct)
+    {
+        if (origen == OrigenArchivo.Adjunto && referencia.Length > 1 && long.TryParse(referencia.AsSpan(1), out var sol))
+            return await CarpetaAdjuntoAsync(sol, ct).ConfigureAwait(false);
+        if (origen == OrigenArchivo.DocIngreso && referencia.Length == 9
+            && DateTime.TryParseExact(referencia[1..], "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var f))
+            return CarpetaDocumentoIngreso(f);
+        return new CarpetaDestino(origen == OrigenArchivo.Adjunto ? CarpetasArchivos.Adjuntos : CarpetasArchivos.DocumentosIngreso);
+    }
+
     public async Task<Result<Dto_Archivo_Traslado>> TrasladarAsync(long usuarioId, int maximo, CancellationToken ct = default)
     {
         if (!_almacen.DriveActivo)
@@ -63,7 +93,8 @@ public sealed class Srv_Archivo : ISrv_Archivo
         var hechos = 0;
         try
         {
-            foreach (var (origen, carpeta) in new[] { (OrigenArchivo.Adjunto, CarpetasArchivos.Adjuntos), (OrigenArchivo.DocIngreso, CarpetasArchivos.DocumentosIngreso) })
+            var carpetas = new Dictionary<string, CarpetaDestino>();   // una consulta por solicitud o día, no por archivo
+            foreach (var origen in new[] { OrigenArchivo.Adjunto, OrigenArchivo.DocIngreso })
             {
                 long desde = 0;
                 while (hechos < tope)
@@ -75,13 +106,15 @@ public sealed class Srv_Archivo : ISrv_Archivo
                     {
                         desde = Math.Max(desde, a.ID);
                         hechos++;
-                        var nombre = NombreEnDrive(a.Referencia, a.ID, a.Nombre_Archivo);
+                        var nombre = NombreEnDrive(a.ID, a.Nombre_Archivo);
                         if (a.Contenido.Length == 0 || a.Contenido.Length != a.Tamano_Bytes
                             || !string.Equals(Convert.ToHexString(SHA256.HashData(a.Contenido)), a.Hash_SHA256, StringComparison.OrdinalIgnoreCase))
                         {
                             res.Fallidos++; res.Errores.Add($"{a.Nombre_Archivo}: el contenido de la base no coincide con su huella; no se traslada.");
                             continue;
                         }
+                        if (!carpetas.TryGetValue(origen + a.Referencia, out var carpeta))
+                            carpetas[origen + a.Referencia] = carpeta = await CarpetaDePendienteAsync(origen, a.Referencia, ct).ConfigureAwait(false);
                         if (await PasarADriveAsync(origen, a.ID, carpeta, nombre, a.Tipo_Contenido, a.Contenido, usuarioId, ct).ConfigureAwait(false)) res.Trasladados++;
                         else { res.Fallidos++; res.Errores.Add($"{a.Nombre_Archivo}: Drive no respondió o rechazó el archivo."); }
                     }

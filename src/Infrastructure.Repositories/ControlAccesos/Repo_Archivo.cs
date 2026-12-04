@@ -52,6 +52,22 @@ public sealed class Repo_Archivo : RepoHelpers, IRepo_Archivo
         }
     }
 
+    public async Task<Result<Dto_Archivo_Carpeta?>> CarpetaSolicitudAsync(long solicitudId, CancellationToken ct = default)
+    {
+        try
+        {
+            var lista = await _exec.EjecutarLecturaAsync(Conn, "ERP_CAF_ARCHIVO_CARPETA_SOLICITUD",
+                p => AddLongReq(p, "HV_ID_Solicitud", solicitudId),
+                rd => new Dto_Archivo_Carpeta { Codigo = RdStr(rd, "Codigo"), Carpeta = RdStr(rd, "Carpeta") }, ct);
+            return Result<Dto_Archivo_Carpeta?>.Ok(lista.FirstOrDefault());
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogError(ex, "ARCHIVO_CARPETA_SOLICITUD ID={ID} ERROR", solicitudId);
+            return Result<Dto_Archivo_Carpeta?>.Fail("No se pudo leer el nombre de la carpeta.");
+        }
+    }
+
     public async Task<Result<List<Dto_Archivo_Resumen>>> ResumenAsync(long usuarioId, CancellationToken ct = default)
     {
         try

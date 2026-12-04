@@ -6,6 +6,8 @@
 // (guardado provisional) y el administrador lo traslada luego. GuardarAsync y LeerAsync lanzan excepción si Drive no responde.
 // ============================================================
 
+using Application.DTOs.ControlAccesos;
+
 namespace Infrastructure.Contracts.ControlAccesos;
 
 /// <summary>Resultado de subir un archivo: id en el almacén, tamaño que registró el almacén y SHA-256 (hex) si el almacén lo informa.</summary>
@@ -24,7 +26,7 @@ public interface IAlmacenArchivos
     bool DriveActivo { get; }
 
     /// <summary>Sube el archivo a la carpeta indicada y verifica tamaño y huella. Lanza excepción si no se pudo.</summary>
-    Task<ArchivoGuardado> GuardarAsync(string carpeta, string nombre, string tipoContenido, byte[] contenido, CancellationToken ct = default);
+    Task<ArchivoGuardado> GuardarAsync(CarpetaDestino carpeta, string nombre, string tipoContenido, byte[] contenido, CancellationToken ct = default);
 
     /// <summary>Lee un archivo por su id en el almacén. Lanza excepción si no se pudo.</summary>
     Task<byte[]> LeerAsync(string archivoId, CancellationToken ct = default);

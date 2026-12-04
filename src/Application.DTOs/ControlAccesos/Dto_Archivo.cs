@@ -17,6 +17,13 @@ public static class AvisoArchivo
     public static bool EsProvisional(string? mensaje) => mensaje?.Contains(Marca, StringComparison.Ordinal) == true;
 }
 
+/// <summary>
+/// Dónde va un archivo: Ruta = carpetas separadas por «/» dentro de la raíz (p. ej. «Adjuntos/SOL-00512 - EMPRESA - Proveedor - 2026-12-04»).
+/// Clave (opcional) identifica la última carpeta aunque cambie su nombre (p. ej. «SOL-00512»): si ya existe una carpeta con esa clave se
+/// reutiliza y, si su nombre cambió (otra fecha, otra empresa), se renombra; si no existe, se crea.
+/// </summary>
+public sealed record CarpetaDestino(string Ruta, string? Clave = null);
+
 public static class OrigenArchivo
 {
     public const string Adjunto = "ADJUNTO";
@@ -33,6 +40,13 @@ public sealed class Dto_Archivo_Pendiente
     public string Hash_SHA256 { get; set; } = string.Empty;
     public byte[] Contenido { get; set; } = Array.Empty<byte>();
     public string Referencia { get; set; } = string.Empty;
+}
+
+/// <summary>ERP_CAF_ARCHIVO_CARPETA_SOLICITUD: Codigo = «SOL-00512»; Carpeta = «SOL-00512 - EMPRESA - Tipo - fecha o intervalo».</summary>
+public sealed class Dto_Archivo_Carpeta
+{
+    public string Codigo { get; set; } = string.Empty;
+    public string Carpeta { get; set; } = string.Empty;
 }
 
 public sealed class Dto_Archivo_Resumen

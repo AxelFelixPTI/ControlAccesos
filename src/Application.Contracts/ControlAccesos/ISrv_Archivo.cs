@@ -14,7 +14,13 @@ public interface ISrv_Archivo
     /// Después de guardar un archivo en la base, intenta pasarlo a Drive y lo marca. Nunca lanza excepción: devuelve true si quedó en
     /// Drive y false si no (Drive apagado o con error; el archivo sigue a salvo en la base).
     /// </summary>
-    Task<bool> PasarADriveAsync(string origen, long id, string carpeta, string nombreEnDrive, string tipoContenido, byte[] contenido, long usuarioId, CancellationToken ct = default);
+    Task<bool> PasarADriveAsync(string origen, long id, CarpetaDestino carpeta, string nombreEnDrive, string tipoContenido, byte[] contenido, long usuarioId, CancellationToken ct = default);
+
+    /// <summary>Carpeta de Drive de los adjuntos de una solicitud: «Adjuntos/SOL-00512 - EMPRESA - Tipo - fecha o intervalo». Nunca lanza excepción.</summary>
+    Task<CarpetaDestino> CarpetaAdjuntoAsync(long solicitudId, CancellationToken ct = default);
+
+    /// <summary>Carpeta de Drive de los documentos de ingreso de un día: «DocumentosIngreso/2026-12-04».</summary>
+    CarpetaDestino CarpetaDocumentoIngreso(DateTime fecha);
 
     /// <summary>Contenido de un archivo: el de la base si lo trae; si está en Drive, lo lee de Drive. Lanza excepción si Drive no responde.</summary>
     Task<byte[]> LeerAsync(string almacen, string? driveArchivoId, byte[] contenidoBd, CancellationToken ct = default);

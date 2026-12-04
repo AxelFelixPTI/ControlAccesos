@@ -1,7 +1,7 @@
 // ============================================================
 // D-288: almacén en Google Drive por su API REST (https://www.googleapis.com/drive/v3), sin paquetes NuGet (como EnviadorResend).
 // Autenticación: OAuth 2.0 con token de renovación (refresh token). Alcance «drive.file»: la aplicación solo ve lo que ella misma crea,
-// por eso crea sola su carpeta raíz (Archivos:Drive:CarpetaRaiz) y dentro una carpeta por tipo de archivo (CarpetasArchivos).
+// por eso crea sola su carpeta raíz (Archivos:Drive:CarpetaRaiz) y dentro una carpeta por tipo de archivo (CarpetasArchivos) y, dentro, una subcarpeta por solicitud o por día (D-288b).
 // Es un singleton: guarda el token de acceso (dura ~1 hora) y los ids de carpetas para no pedirlos en cada archivo.
 // Después de subir verifica el tamaño y la huella SHA-256 que informa Drive; si no coinciden, borra lo subido y lanza excepción.
 // Toda falla lanza excepción: el servicio de archivos la convierte en «guardado provisional en la base» (nunca se pierde un archivo).
@@ -13,6 +13,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Application.DTOs.ControlAccesos;
 using Infrastructure.Contracts.ControlAccesos;
 using Microsoft.Extensions.Options;
 
@@ -37,7 +38,7 @@ public sealed class AlmacenGoogleDrive : IAlmacenArchivos
 
     public bool DriveActivo => true;
 
-    public async Task<ArchivoGuardado> GuardarAsync(string carpeta, string nombre, string tipoContenido, byte[] contenido, CancellationToken ct = default)
+    public async Task<ArchivoGuardado> GuardarAsync(CarpetaDestino carpeta, string nombre, string tipoContenido, byte[] contenido, CancellationToken ct = default)
     {
         string subido;
         try { subido = await SubirAsync(carpeta, nombre, tipoContenido, contenido, ct).ConfigureAwait(false); }
@@ -45,7 +46,7 @@ public sealed class AlmacenGoogleDrive : IAlmacenArchivos
         {
             // La carpeta que teníamos en memoria ya no existe (alguien la borró en Drive): se vuelve a buscar o crear y se reintenta una vez
             await _candado.WaitAsync(ct).ConfigureAwait(false);
-            try { _carpetas.Clear(); } finally { _candado.Release(); }
+            try { _carpetas.Clear(); _nombres.Clear(); } finally { _candado.Release(); }
             subido = await SubirAsync(carpeta, nombre, tipoContenido, contenido, ct).ConfigureAwait(false);
         }
 
@@ -72,7 +73,7 @@ public sealed class AlmacenGoogleDrive : IAlmacenArchivos
     }
 
     // ── subida ──────────────────────────────────────────────────
-    private async Task<string> SubirAsync(string carpeta, string nombre, string tipoContenido, byte[] contenido, CancellationToken ct)
+    private async Task<string> SubirAsync(CarpetaDestino carpeta, string nombre, string tipoContenido, byte[] contenido, CancellationToken ct)
     {
         var padre = await CarpetaAsync(carpeta, ct).ConfigureAwait(false);
         using var resp = await EnviarAsync(() =>
@@ -96,35 +97,76 @@ public sealed class AlmacenGoogleDrive : IAlmacenArchivos
     }
 
     // ── carpetas: <raíz>/<carpeta> ──────────────────────────────
-    private async Task<string> CarpetaAsync(string carpeta, CancellationToken ct)
+    // La ruta son carpetas separadas por «/»; las intermedias se buscan por nombre. La última, si trae clave (D-288b: «SOL-00512»), se busca
+    // por esa clave (propiedad de la carpeta) y se renombra si el nombre cambió; así «ya existe la carpeta» no depende de la fecha ni de la empresa.
+    private async Task<string> CarpetaAsync(CarpetaDestino destino, CancellationToken ct)
     {
         var raizNombre = string.IsNullOrWhiteSpace(_op.CarpetaRaiz) ? "ControlAccesos" : _op.CarpetaRaiz.Trim();
+        var partes = destino.Ruta.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         await _candado.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (!_carpetas.TryGetValue(raizNombre, out var raiz))
-                _carpetas[raizNombre] = raiz = await BuscarOCrearCarpetaAsync(raizNombre, "root", ct).ConfigureAwait(false);
-            var clave = raizNombre + "/" + carpeta;
-            if (!_carpetas.TryGetValue(clave, out var id))
-                _carpetas[clave] = id = await BuscarOCrearCarpetaAsync(carpeta, raiz, ct).ConfigureAwait(false);
-            return id;
+            if (!_carpetas.TryGetValue(raizNombre, out var actual))
+                _carpetas[raizNombre] = actual = await BuscarOCrearCarpetaAsync(raizNombre, "root", null, ct).ConfigureAwait(false);
+            var camino = raizNombre;
+            for (var i = 0; i < partes.Length; i++)
+            {
+                var ultima = i == partes.Length - 1;
+                var clave = ultima ? destino.Clave : null;
+                camino += "/" + (clave is null ? partes[i] : "#" + clave);
+                if (_carpetas.TryGetValue(camino, out var id))
+                {
+                    if (clave is not null && _nombres.TryGetValue(camino, out var n) && n != partes[i])
+                    { await RenombrarAsync(id, partes[i], ct).ConfigureAwait(false); _nombres[camino] = partes[i]; }
+                    actual = id;
+                    continue;
+                }
+                actual = await BuscarOCrearCarpetaAsync(partes[i], actual, clave, ct).ConfigureAwait(false);
+                _carpetas[camino] = actual;
+                if (clave is not null) _nombres[camino] = partes[i];
+            }
+            return actual;
         }
         finally { _candado.Release(); }
     }
 
-    private async Task<string> BuscarOCrearCarpetaAsync(string nombre, string padre, CancellationToken ct)
+    private readonly Dictionary<string, string> _nombres = new();   // nombre actual de las carpetas con clave
+
+    private async Task RenombrarAsync(string id, string nombre, CancellationToken ct)
     {
-        var q = $"mimeType='{TipoCarpeta}' and name='{nombre.Replace("\\", "\\\\").Replace("'", "\\'")}' and '{padre}' in parents and trashed=false";
-        using (var resp = await EnviarAsync(() => new HttpRequestMessage(HttpMethod.Get, $"{UrlApi}?q={Uri.EscapeDataString(q)}&fields=files(id)&pageSize=1&spaces=drive"), ct).ConfigureAwait(false))
+        using var resp = await EnviarAsync(() => new HttpRequestMessage(HttpMethod.Patch, $"{UrlApi}/{Uri.EscapeDataString(id)}?fields=id")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { name = nombre }), Encoding.UTF8, "application/json")
+        }, ct).ConfigureAwait(false);
+        await VerificarAsync(resp, "renombrar la carpeta", ct).ConfigureAwait(false);
+    }
+
+    private static string Lit(string t) => t.Replace("\\", "\\\\").Replace("'", "\\'");
+
+    private async Task<string> BuscarOCrearCarpetaAsync(string nombre, string padre, string? clave, CancellationToken ct)
+    {
+        // Con clave se busca por la propiedad (y se renombra si hace falta); sin clave, por el nombre exacto
+        var q = clave is null
+            ? $"mimeType='{TipoCarpeta}' and name='{Lit(nombre)}' and '{padre}' in parents and trashed=false"
+            : $"mimeType='{TipoCarpeta}' and appProperties has {{ key='caf_clave' and value='{Lit(clave)}' }} and '{padre}' in parents and trashed=false";
+        using (var resp = await EnviarAsync(() => new HttpRequestMessage(HttpMethod.Get, $"{UrlApi}?q={Uri.EscapeDataString(q)}&fields=files(id,name)&pageSize=1&spaces=drive"), ct).ConfigureAwait(false))
         {
             await VerificarAsync(resp, "buscar la carpeta", ct).ConfigureAwait(false);
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
             if (doc.RootElement.TryGetProperty("files", out var fs) && fs.GetArrayLength() > 0)
-                return fs[0].GetProperty("id").GetString()!;
+            {
+                var id = fs[0].GetProperty("id").GetString()!;
+                var actual = fs[0].TryGetProperty("name", out var nm) ? nm.GetString() : null;
+                if (clave is not null && actual != nombre) await RenombrarAsync(id, nombre, ct).ConfigureAwait(false);   // otra fecha o empresa
+                return id;
+            }
         }
+        object meta = clave is null
+            ? new { name = nombre, mimeType = TipoCarpeta, parents = new[] { padre } }
+            : new { name = nombre, mimeType = TipoCarpeta, parents = new[] { padre }, appProperties = new Dictionary<string, string> { ["caf_clave"] = clave } };
         using var crear = await EnviarAsync(() => new HttpRequestMessage(HttpMethod.Post, $"{UrlApi}?fields=id")
         {
-            Content = new StringContent(JsonSerializer.Serialize(new { name = nombre, mimeType = TipoCarpeta, parents = new[] { padre } }), Encoding.UTF8, "application/json")
+            Content = new StringContent(JsonSerializer.Serialize(meta), Encoding.UTF8, "application/json")
         }, ct).ConfigureAwait(false);
         await VerificarAsync(crear, "crear la carpeta", ct).ConfigureAwait(false);
         using var d2 = JsonDocument.Parse(await crear.Content.ReadAsStringAsync(ct).ConfigureAwait(false));

@@ -708,6 +708,8 @@ BEGIN
     PERFORM pg_temp.chk('Adjuntos: al retirar uno se puede adjuntar otro', '100', v_cod::TEXT, v_msg);
     -- ===================================================== M2. ARCHIVOS EN GOOGLE DRIVE (D-288, script 53)
     PERFORM pg_temp.chk('Drive: un adjunto nuevo queda en la base', 'BD', pg_temp.q('SELECT "Almacen" FROM "CAF_Solicitud_Adjunto" WHERE "ID_Solicitud_Adjunto" = ' || v_ad3), '');
+    PERFORM pg_temp.chk('Drive: carpeta de la solicitud = código - empresa - tipo - fecha', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_CARPETA_SOLICITUD"(' || v_ad || ') WHERE "Carpeta" LIKE "Codigo" || '' - %'' AND "Carpeta" ~ '' - [0-9]{4}-[0-9]{2}-[0-9]{2}( a [0-9]{4}-[0-9]{2}-[0-9]{2})?$'''), '');
+    PERFORM pg_temp.chk('Drive: una solicitud que no existe no tiene carpeta', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_CARPETA_SOLICITUD"(999999999)'), '');
     PERFORM pg_temp.chk('Drive: el administrador/sistema ve el pendiente con su contenido', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_PENDIENTES"(0, ''ADJUNTO'', 0, 50) WHERE "ID" = ' || v_ad3 || ' AND LENGTH("Contenido") = "Tamano_Bytes" AND "Referencia" = ''S' || v_ad || ''''), '');
     PERFORM pg_temp.chk('Drive: quien no administra no ve pendientes', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_PENDIENTES"(' || v_u_sol || ', ''ADJUNTO'', 0, 50)'), '');
     PERFORM pg_temp.chk('Drive: el resumen es solo para administradores', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_RESUMEN"(' || v_u_sol || ')'), '');

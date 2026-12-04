@@ -30,8 +30,9 @@ public sealed class Srv_Solicitud_Adjunto : ISrv_Solicitud_Adjunto
             var mensaje = sp.Mensaje;
             if (_archivos.DriveActivo)
             {
-                var enDrive = await _archivos.PasarADriveAsync(OrigenArchivo.Adjunto, sp.Data!, CarpetasArchivos.Adjuntos,
-                    Srv_Archivo.NombreEnDrive("S" + solicitudId, sp.Data!, nombre), tipo, contenido, usuarioId, ct).ConfigureAwait(false);
+                var carpeta = await _archivos.CarpetaAdjuntoAsync(solicitudId, ct).ConfigureAwait(false);
+                var enDrive = await _archivos.PasarADriveAsync(OrigenArchivo.Adjunto, sp.Data!, carpeta,
+                    Srv_Archivo.NombreEnDrive(sp.Data!, nombre), tipo, contenido, usuarioId, ct).ConfigureAwait(false);
                 if (!enDrive) mensaje = $"{mensaje} {AvisoArchivo.Provisional}";
             }
             return Result<long>.Ok(sp.Data!, mensaje);

@@ -1,7 +1,9 @@
-D-288: archivos en Google Drive con respaldo provisional en la base
+D-288b: subcarpeta de Drive por solicitud (adjuntos) y por dia (documentos de ingreso)
 
-- Script 53: Almacen, Drive_Archivo_Id y Drive_Fecha en adjuntos y documentos de ingreso; Contenido admite NULL.
-- SP_CAF_ARCHIVO_DRIVE_ALL: marcar trasladado, pendientes y resumen (solo administradores); OBTENER/CORREO devuelven el almacen.
-- IAlmacenArchivos con AlmacenBaseDatos (por defecto) y AlmacenGoogleDrive (API REST con HttpClient, sin NuGet), Srv_Archivo y Repo_Archivo.
-- Guardado primero en la base y luego en Drive; si Drive falla, aviso y guardado provisional; boton de traslado en Catalogos.
-- Pruebas: ESCRITURA 1058/1058 (30 nuevas), compilacion 0 errores, subida real a Drive verificada.
+- Adjuntos en Adjuntos/SOL-xxxxx - Empresa - Tipo - fecha (o intervalo de dias en contratista); si la carpeta existe solo se agrega el archivo
+- La carpeta se identifica por propiedad de Drive (caf_clave) y se renombra si cambian empresa o fechas
+- SP ERP_CAF_ARCHIVO_CARPETA_SOLICITUD; CarpetaDestino reemplaza al texto de carpeta en IAlmacenArchivos/ISrv_Archivo
+- El traslado del administrador tambien usa las subcarpetas
+- 2 pruebas nuevas en ESCRITURA; docs D-288b, WORKING_CONTEXT, PENDIENTES, LEEME
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
