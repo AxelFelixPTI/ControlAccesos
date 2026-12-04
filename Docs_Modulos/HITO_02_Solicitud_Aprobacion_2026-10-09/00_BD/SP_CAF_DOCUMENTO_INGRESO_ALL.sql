@@ -11,7 +11,7 @@
 --   ERP_CAF_DOC_INGRESO_PERSONAS_DIA(...)                   personas que ingresaron ese día, con filtro y texto (autocompletar)
 --   ERP_CAF_DOC_INGRESO_RESUMEN(usuario, sede, fecha)       contadores del día y parámetros
 --   ERP_CAF_DOC_INGRESO_DE_SOLICITUD(usuario, solicitud)    documentos vinculados a personas de una solicitud (bloque del detalle)
--- El documento se guarda en la base (como los adjuntos de la solicitud). El vínculo es con la PERSONA de la solicitud: de ahí salen
+-- El documento se guarda primero en la base (como los adjuntos de la solicitud) y luego .NET puede pasarlo a Google Drive (D-288; script 53). El vínculo es con la PERSONA de la solicitud: de ahí salen
 -- la solicitud y la empresa. Una persona ingresó el día D si su Fecha_Hora_Ingreso cae en D en la sede del documento.
 -- Schema: TRIANONSATELITAL_CAF_PRODD.  HANA (T-60): BYTEA → BLOB; STRING_AGG nativo; ENCODE(SHA256()) → HASH_SHA256 en hexadecimal.
 -- =============================================================================
@@ -206,14 +206,19 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION "ERP_CAF_DOC_INGRESO_OBTENER"("HV_UsuarioID" BIGINT, "HV_ID_Documento_Ingreso" BIGINT)
-RETURNS TABLE ("ID_Documento_Ingreso" BIGINT, "Nombre_Archivo" VARCHAR, "Extension" VARCHAR, "Tamano_Bytes" BIGINT, "Contenido" BYTEA)
+-- D-288: devuelve además Almacen y Drive_Archivo_Id (si está en Drive, Contenido viene NULL y .NET lo lee de Drive).
+-- Cambia el tipo de retorno: se elimina la firma anterior (en HANA: DROP PROCEDURE antes del CREATE).
+DROP FUNCTION IF EXISTS "ERP_CAF_DOC_INGRESO_OBTENER"(BIGINT, BIGINT);
+CREATE FUNCTION "ERP_CAF_DOC_INGRESO_OBTENER"("HV_UsuarioID" BIGINT, "HV_ID_Documento_Ingreso" BIGINT)
+RETURNS TABLE ("ID_Documento_Ingreso" BIGINT, "Nombre_Archivo" VARCHAR, "Extension" VARCHAR, "Tamano_Bytes" BIGINT, "Contenido" BYTEA,
+               "Almacen" VARCHAR, "Drive_Archivo_Id" VARCHAR)
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 BEGIN
-    -- V1.0 2026-11-22 (D-265): sin permiso, no devuelve nada (la descarga responde 404 sin revelar si existe)
+    -- V1.1 2026-12-04 (D-288). V1.0 2026-11-22 (D-265): sin permiso, no devuelve nada (la descarga responde 404 sin revelar si existe)
     RETURN QUERY
-    SELECT D."ID_Documento_Ingreso", CAST(D."Nombre_Archivo" AS VARCHAR), CAST(D."Extension" AS VARCHAR), D."Tamano_Bytes", D."Contenido"
+    SELECT D."ID_Documento_Ingreso", CAST(D."Nombre_Archivo" AS VARCHAR), CAST(D."Extension" AS VARCHAR), D."Tamano_Bytes", D."Contenido",
+           CAST(D."Almacen" AS VARCHAR), CAST(D."Drive_Archivo_Id" AS VARCHAR)
       FROM "CAF_Documento_Ingreso" D
      WHERE D."ID_Documento_Ingreso" = "HV_ID_Documento_Ingreso" AND D."Eliminado" = 'N'
        AND "ERP_CAF_FN_DOC_INGRESO_PUEDE_VER"("HV_UsuarioID", D."ID_Catalogo_Sede") = 'Y';

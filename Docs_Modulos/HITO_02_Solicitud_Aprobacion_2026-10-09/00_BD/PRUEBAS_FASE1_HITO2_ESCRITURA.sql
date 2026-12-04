@@ -706,6 +706,35 @@ BEGIN
     PERFORM pg_temp.chk('Adjuntos: retirar dos veces el mismo documento da 404', '404', v_cod::TEXT, v_msg);
     CALL "ERP_CAF_SOLICITUD_ADJUNTO_AGREGAR"(v_ad, 'tercero.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', convert_to('PK tercero', 'UTF8'), v_u_sol, v_ad3, v_cod, v_msg);
     PERFORM pg_temp.chk('Adjuntos: al retirar uno se puede adjuntar otro', '100', v_cod::TEXT, v_msg);
+    -- ===================================================== M2. ARCHIVOS EN GOOGLE DRIVE (D-288, script 53)
+    PERFORM pg_temp.chk('Drive: un adjunto nuevo queda en la base', 'BD', pg_temp.q('SELECT "Almacen" FROM "CAF_Solicitud_Adjunto" WHERE "ID_Solicitud_Adjunto" = ' || v_ad3), '');
+    PERFORM pg_temp.chk('Drive: el administrador/sistema ve el pendiente con su contenido', '1', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_PENDIENTES"(0, ''ADJUNTO'', 0, 50) WHERE "ID" = ' || v_ad3 || ' AND LENGTH("Contenido") = "Tamano_Bytes" AND "Referencia" = ''S' || v_ad || ''''), '');
+    PERFORM pg_temp.chk('Drive: quien no administra no ve pendientes', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_PENDIENTES"(' || v_u_sol || ', ''ADJUNTO'', 0, 50)'), '');
+    PERFORM pg_temp.chk('Drive: el resumen es solo para administradores', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_RESUMEN"(' || v_u_sol || ')'), '');
+    PERFORM pg_temp.chk('Drive: el sistema no es un usuario cualquiera: -1 no administra', 'N', pg_temp.q('SELECT "ERP_CAF_FN_ARCHIVO_ADMIN"(-1)'), '');
+    CALL "ERP_CAF_ARCHIVO_MARCAR_DRIVE"('OTRO', v_ad3, 'abc123', v_u_sol, v_cod, v_msg);
+    PERFORM pg_temp.chk('Drive: origen no válido da 400', '400', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_ARCHIVO_MARCAR_DRIVE"('ADJUNTO', v_ad3, '  ', v_u_sol, v_cod, v_msg);
+    PERFORM pg_temp.chk('Drive: sin identificador de Drive da 400', '400', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_ARCHIVO_MARCAR_DRIVE"('ADJUNTO', 999999, 'abc123', v_u_sol, v_cod, v_msg);
+    PERFORM pg_temp.chk('Drive: un adjunto que no existe da 404', '404', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_ARCHIVO_MARCAR_DRIVE"('ADJUNTO', v_ad3, 'drive-id-1', v_u_sol, v_cod, v_msg);
+    PERFORM pg_temp.chk('Drive: marcar un adjunto como trasladado', '100', v_cod::TEXT, v_msg);
+    PERFORM pg_temp.chk('Drive: queda en DRIVE, con su id y sin contenido en la base', 'DRIVE|drive-id-1|true', pg_temp.q('SELECT "Almacen" || ''|'' || "Drive_Archivo_Id" || ''|'' || ("Contenido" IS NULL)::TEXT FROM "CAF_Solicitud_Adjunto" WHERE "ID_Solicitud_Adjunto" = ' || v_ad3), '');
+    PERFORM pg_temp.chk('Drive: se conservan el tamaño y la huella (evidencia)', 'true', pg_temp.q('SELECT ("Tamano_Bytes" > 0 AND LENGTH("Hash_SHA256") = 64 AND "Drive_Fecha" IS NOT NULL)::TEXT FROM "CAF_Solicitud_Adjunto" WHERE "ID_Solicitud_Adjunto" = ' || v_ad3), '');
+    CALL "ERP_CAF_ARCHIVO_MARCAR_DRIVE"('ADJUNTO', v_ad3, 'drive-id-1', v_u_sol, v_cod, v_msg);
+    PERFORM pg_temp.chk('Drive: marcar dos veces con el mismo id es inocuo', '100', v_cod::TEXT, v_msg);
+    CALL "ERP_CAF_ARCHIVO_MARCAR_DRIVE"('ADJUNTO', v_ad3, 'drive-id-2', v_u_sol, v_cod, v_msg);
+    PERFORM pg_temp.chk('Drive: no se pisa el id de un archivo ya trasladado con otro distinto', '409', v_cod::TEXT, v_msg);
+    PERFORM pg_temp.chk('Drive: OBTENER devuelve el id de Drive y el contenido vacío', 'DRIVE|drive-id-1|true', pg_temp.q('SELECT "Almacen" || ''|'' || "Drive_Archivo_Id" || ''|'' || ("Contenido" IS NULL)::TEXT FROM "ERP_CAF_SOLICITUD_ADJUNTO_OBTENER"(' || v_u_sol || ', ' || v_ad3 || ')'), '');
+    PERFORM pg_temp.chk('Drive: OBTENER de uno en la base sigue trayendo su contenido', 'BD|13', pg_temp.q('SELECT "Almacen" || ''|'' || LENGTH("Contenido") FROM "ERP_CAF_SOLICITUD_ADJUNTO_OBTENER"(' || v_u_sol || ', ' || v_ad1 || ')'), '');
+    PERFORM pg_temp.chk('Drive: la rutina del correo informa el almacén de cada documento', 'BD,DRIVE', pg_temp.q('SELECT STRING_AGG(DISTINCT "Almacen", '','' ORDER BY "Almacen") FROM "ERP_CAF_SOLICITUD_ADJUNTO_CORREO"(0, ' || v_ad || ')'), '');
+    PERFORM pg_temp.chk('Drive: lo trasladado ya no aparece como pendiente', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_PENDIENTES"(0, ''ADJUNTO'', 0, 50) WHERE "ID" = ' || v_ad3), '');
+    PERFORM pg_temp.chk('Drive: «desde» salta los ya revisados', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_PENDIENTES"(0, ''ADJUNTO'', ' || v_ad1 || ', 50) WHERE "ID" <= ' || v_ad1), '');
+    PERFORM pg_temp.chk('Drive: el resumen cuenta lo que está en Drive', 'true', pg_temp.q('SELECT ("En_Drive" >= 1 AND "En_BD" >= 1)::TEXT FROM "ERP_CAF_ARCHIVO_RESUMEN"(0) WHERE "Origen" = ''ADJUNTO'''), '');
+    PERFORM pg_temp.chk('Drive: el resumen trae una fila por origen', '2', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_RESUMEN"(0)'), '');
+    CALL "ERP_CAF_ARCHIVO_MARCAR_DRIVE"('DOC_INGRESO', 999999, 'abc123', 0, v_cod, v_msg);
+    PERFORM pg_temp.chk('Drive: un documento de ingreso que no existe da 404', '404', v_cod::TEXT, v_msg);
     PERFORM pg_temp.chk('Adjuntos: la bitácora registra los documentos agregados y retirados', '12', pg_temp.q('SELECT COUNT(*) FROM "CAF_Evento" WHERE "ID_Solicitud" = ' || v_ad || ' AND "Accion" IN (''ADJUNTO_AGREGAR'',''ADJUNTO_QUITAR'')'), '10 agregados (2 + 8 de la prueba del límite) y 1 retirado + 1 del flujo previo');
     CALL "ERP_CAF_SOLICITUD_CANCELAR"(v_ad, 'prueba', v_u_sol, v_cod, v_msg);
     CALL "ERP_CAF_SOLICITUD_ADJUNTO_AGREGAR"(v_ad, 'tarde.pdf', 'application/pdf', convert_to('%PDF tarde', 'UTF8'), v_u_sol, v_dummy, v_cod, v_msg);
@@ -2974,6 +3003,11 @@ BEGIN
                 d10 := pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_DOC_INGRESO_LISTAR"(' || v_ual || ',' || v_ves || ', CURRENT_DATE)') || '|' || pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_DOC_INGRESO_LISTAR"(' || v_ucp || ',' || v_ves || ', CURRENT_DATE)')
                        || '|' || pg_temp.q('SELECT (LENGTH("Personas") - LENGTH(REPLACE("Personas", ''|'', ''''))) + 1 FROM "ERP_CAF_DOC_INGRESO_LISTAR"(' || v_uvp || ',' || v_ves || ', CURRENT_DATE) LIMIT 1');
                 d11 := pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_DOC_INGRESO_OBTENER"(' || v_ual || ',' || d_doc || ')') || '|' || pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_DOC_INGRESO_OBTENER"(' || v_ucp || ',' || d_doc || ')');
+                -- D-288: el documento de ingreso también se traslada a Drive
+                CALL "ERP_CAF_ARCHIVO_MARCAR_DRIVE"('DOC_INGRESO', d_doc, 'doc-drive-1', v_uvp, v_cod, v_msg);
+                PERFORM pg_temp.chk('D-288 documento de ingreso: se marca en Drive (id guardado y contenido vacío en la base)', '100|DRIVE|doc-drive-1|true', v_cod::TEXT || '|' || pg_temp.q('SELECT "Almacen" || ''|'' || "Drive_Archivo_Id" || ''|'' || ("Contenido" IS NULL)::TEXT FROM "CAF_Documento_Ingreso" WHERE "ID_Documento_Ingreso" = ' || d_doc), '');
+                PERFORM pg_temp.chk('D-288 documento de ingreso: la descarga informa el almacén y quien no ve sigue sin verlo', 'DRIVE|0', pg_temp.q('SELECT "Almacen" FROM "ERP_CAF_DOC_INGRESO_OBTENER"(' || v_uvp || ',' || d_doc || ')') || '|' || pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_DOC_INGRESO_OBTENER"(' || v_ual || ',' || d_doc || ')'), '');
+                PERFORM pg_temp.chk('D-288 documento de ingreso: ya no figura como pendiente de trasladar', '0', pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_ARCHIVO_PENDIENTES"(0, ''DOC_INGRESO'', 0, 50) WHERE "ID" = ' || d_doc), '');
                 d12 := pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_DOC_INGRESO_DE_SOLICITUD"(' || v_ual || ',' || z_a || ')') || '|' || pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_DOC_INGRESO_DE_SOLICITUD"(' || v_ual || ',' || z_b || ')')
                        || '|' || pg_temp.q('SELECT COUNT(*) FROM "ERP_CAF_DOC_INGRESO_DE_SOLICITUD"(' || v_ucp || ',' || z_a || ')');
                 -- D-269: consulta por rango y por persona

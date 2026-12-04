@@ -8,6 +8,7 @@
 // ============================================================
 
 using Application.Contracts.ControlAccesos;
+using Application.DTOs.ControlAccesos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Results;
@@ -53,7 +54,7 @@ public sealed class AdjuntosController : Controller
         }
         var r = await _adj.AgregarAsync(solicitudId, archivo.FileName, bytes, User.UsuarioId(), ct);
         if (!r.Success) return Json(new { success = false, message = r.Message, errors = r.Errors.Select(e => new { field = e.Field, message = e.Message }) });
-        return Json(new { success = true, message = r.Message, data = new { id = r.Data } });
+        return Json(new { success = true, message = r.Message, provisional = AvisoArchivo.EsProvisional(r.Message), data = new { id = r.Data } });
     }
 
     [HttpPost, ValidateAntiForgeryToken]

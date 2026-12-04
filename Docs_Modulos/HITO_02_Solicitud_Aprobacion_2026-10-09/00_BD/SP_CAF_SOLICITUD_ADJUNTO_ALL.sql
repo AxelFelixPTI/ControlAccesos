@@ -5,7 +5,7 @@
 -- Hito    : 2 - Solicitud y aprobación | Documentos adjuntos de la solicitud (D-183, D-184)
 -- Versión : V1.0 2026-10-29
 -- Estado  : CANDIDATO - probado en PostgreSQL 16 (ver PRUEBAS_FASE1_HITO2_ADJUNTOS.sql)
--- Requiere: 15_CAF_SOLICITUD_ADJUNTO.sql, SP_CAF_SOLICITUD_BASE_ALL.sql, SP_CAF_SOLICITUD_LECTURA_ALL.sql
+-- Requiere: 15_CAF_SOLICITUD_ADJUNTO.sql, 53_ALTER_ARCHIVOS_DRIVE.sql (D-288), SP_CAF_SOLICITUD_BASE_ALL.sql, SP_CAF_SOLICITUD_LECTURA_ALL.sql
 -- =============================================================================
 --   1 ERP_CAF_FN_ADJUNTO_VISIBLE          quién puede ver los documentos de una solicitud
 --   2 ERP_CAF_SOLICITUD_ADJUNTO_AGREGAR   el solicitante adjunta un documento (máx. 2, 5 MB)
@@ -223,19 +223,23 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 5. ERP_CAF_SOLICITUD_ADJUNTO_OBTENER   (con contenido; vacío si el usuario no puede ver)
 -- -----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "ERP_CAF_SOLICITUD_ADJUNTO_OBTENER"("HV_UsuarioID" BIGINT, "HV_ID_Solicitud_Adjunto" BIGINT)
+-- D-288: devuelve además Almacen y Drive_Archivo_Id; si el archivo está en Drive, Contenido viene NULL y .NET lo lee de Drive.
+-- Cambia el tipo de retorno: se elimina la firma anterior (en HANA: DROP PROCEDURE antes del CREATE).
+DROP FUNCTION IF EXISTS "ERP_CAF_SOLICITUD_ADJUNTO_OBTENER"(BIGINT, BIGINT);
+CREATE FUNCTION "ERP_CAF_SOLICITUD_ADJUNTO_OBTENER"("HV_UsuarioID" BIGINT, "HV_ID_Solicitud_Adjunto" BIGINT)
 RETURNS TABLE ("ID_Solicitud_Adjunto" BIGINT, "ID_Solicitud" BIGINT, "Nombre_Archivo" VARCHAR, "Extension" VARCHAR,
-               "Tamano_Bytes" BIGINT, "Contenido" BYTEA)
+               "Tamano_Bytes" BIGINT, "Contenido" BYTEA, "Almacen" VARCHAR, "Drive_Archivo_Id" VARCHAR)
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 DECLARE
     lv_sol BIGINT;
 BEGIN
-    -- V1.0 2026-10-29
+    -- V1.1 2026-12-04 (D-288). V1.0 2026-10-29
     SELECT A."ID_Solicitud" INTO lv_sol FROM "CAF_Solicitud_Adjunto" A WHERE A."ID_Solicitud_Adjunto" = "HV_ID_Solicitud_Adjunto" AND A."Eliminado" = 'N';
     IF lv_sol IS NULL OR "ERP_CAF_FN_ADJUNTO_VISIBLE"("HV_UsuarioID", lv_sol) <> 'Y' THEN RETURN; END IF;
     RETURN QUERY
-    SELECT A."ID_Solicitud_Adjunto", A."ID_Solicitud", A."Nombre_Archivo", A."Extension", A."Tamano_Bytes", A."Contenido"
+    SELECT A."ID_Solicitud_Adjunto", A."ID_Solicitud", A."Nombre_Archivo", A."Extension", A."Tamano_Bytes", A."Contenido",
+           CAST(A."Almacen" AS VARCHAR), CAST(A."Drive_Archivo_Id" AS VARCHAR)
       FROM "CAF_Solicitud_Adjunto" A WHERE A."ID_Solicitud_Adjunto" = "HV_ID_Solicitud_Adjunto" AND A."Eliminado" = 'N';
 END;
 $$;
@@ -243,15 +247,18 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 6. ERP_CAF_SOLICITUD_ADJUNTO_CORREO   (solo el proceso de envío, UsuarioID 0, D-12)
 -- -----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION "ERP_CAF_SOLICITUD_ADJUNTO_CORREO"("HV_UsuarioID" BIGINT, "HV_ID_Solicitud" BIGINT)
-RETURNS TABLE ("ID_Solicitud_Adjunto" BIGINT, "Nombre_Archivo" VARCHAR, "Extension" VARCHAR, "Contenido" BYTEA)
+-- D-288: igual que OBTENER, devuelve Almacen y Drive_Archivo_Id (Contenido NULL si está en Drive).
+DROP FUNCTION IF EXISTS "ERP_CAF_SOLICITUD_ADJUNTO_CORREO"(BIGINT, BIGINT);
+CREATE FUNCTION "ERP_CAF_SOLICITUD_ADJUNTO_CORREO"("HV_UsuarioID" BIGINT, "HV_ID_Solicitud" BIGINT)
+RETURNS TABLE ("ID_Solicitud_Adjunto" BIGINT, "Nombre_Archivo" VARCHAR, "Extension" VARCHAR, "Contenido" BYTEA,
+               "Almacen" VARCHAR, "Drive_Archivo_Id" VARCHAR)
 LANGUAGE plpgsql STABLE SET search_path TO "TRIANONSATELITAL_CAF_PRODD" AS $$
 #variable_conflict use_column
 BEGIN
-    -- V1.0 2026-10-29
+    -- V1.1 2026-12-04 (D-288). V1.0 2026-10-29
     IF "HV_UsuarioID" IS NULL OR "HV_UsuarioID" <> 0 THEN RETURN; END IF;
     RETURN QUERY
-    SELECT A."ID_Solicitud_Adjunto", A."Nombre_Archivo", A."Extension", A."Contenido"
+    SELECT A."ID_Solicitud_Adjunto", A."Nombre_Archivo", A."Extension", A."Contenido", CAST(A."Almacen" AS VARCHAR), CAST(A."Drive_Archivo_Id" AS VARCHAR)
       FROM "CAF_Solicitud_Adjunto" A WHERE A."ID_Solicitud" = "HV_ID_Solicitud" AND A."Eliminado" = 'N'
      ORDER BY A."ID_Solicitud_Adjunto";
 END;

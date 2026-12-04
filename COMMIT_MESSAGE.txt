@@ -1,0 +1,7 @@
+D-288: archivos en Google Drive con respaldo provisional en la base
+
+- Script 53: Almacen, Drive_Archivo_Id y Drive_Fecha en adjuntos y documentos de ingreso; Contenido admite NULL.
+- SP_CAF_ARCHIVO_DRIVE_ALL: marcar trasladado, pendientes y resumen (solo administradores); OBTENER/CORREO devuelven el almacen.
+- IAlmacenArchivos con AlmacenBaseDatos (por defecto) y AlmacenGoogleDrive (API REST con HttpClient, sin NuGet), Srv_Archivo y Repo_Archivo.
+- Guardado primero en la base y luego en Drive; si Drive falla, aviso y guardado provisional; boton de traslado en Catalogos.
+- Pruebas: ESCRITURA 1058/1058 (30 nuevas), compilacion 0 errores, subida real a Drive verificada.

@@ -63,6 +63,7 @@ public static class ServiciosControlAccesos
         s.AddScoped<IRepo_Solicitud_Persona, Repo_Solicitud_Persona>();
         s.AddScoped<IRepo_Solicitud_Adjunto, Repo_Solicitud_Adjunto>();
         s.AddScoped<IRepo_Documento_Ingreso, Repo_Documento_Ingreso>();   // D-265
+        s.AddScoped<IRepo_Archivo, Repo_Archivo>();                       // D-288
         s.AddScoped<IRepo_Historial_Almacen, Repo_Historial_Almacen>();   // D-273
         s.AddScoped<IRepo_Solicitud_Vigilancia, Repo_Solicitud_Vigilancia>();
         s.AddScoped<IRepo_Proveedor, Repo_Proveedor>();
@@ -97,6 +98,7 @@ public static class ServiciosControlAccesos
         s.AddScoped<ISrv_Solicitud_Persona, Srv_Solicitud_Persona>();
         s.AddScoped<ISrv_Solicitud_Adjunto, Srv_Solicitud_Adjunto>();
         s.AddScoped<ISrv_Documento_Ingreso, Srv_Documento_Ingreso>();   // D-265
+        s.AddScoped<ISrv_Archivo, Srv_Archivo>();                       // D-288
         s.AddScoped<ISrv_Historial_Almacen, Srv_Historial_Almacen>();   // D-273
         s.AddScoped<ISrv_Solicitud_Vigilancia, Srv_Solicitud_Vigilancia>();
         s.AddScoped<ISrv_Proveedor, Srv_Proveedor>();
@@ -118,6 +120,13 @@ public static class ServiciosControlAccesos
                     : ActivatorUtilities.CreateInstance<EnviadorSimulado>(sp);
         });
         s.AddScoped<ProcesadorCorreos>();
+
+        // ── Archivos: base de datos (por defecto) o Google Drive (D-288) ─────
+        s.Configure<OpcionesArchivos>(config.GetSection(OpcionesArchivos.Seccion));
+        s.AddSingleton<IAlmacenArchivos>(sp =>
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<OpcionesArchivos>>().Value.UsaDrive
+                ? ActivatorUtilities.CreateInstance<AlmacenGoogleDrive>(sp)
+                : new AlmacenBaseDatos());
         return s;
     }
 

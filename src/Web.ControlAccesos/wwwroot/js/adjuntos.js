@@ -120,7 +120,8 @@ var ADJ = (function () {
             var e = revisar(f, cantidad);
             if (e) { CAF.aviso(e, 'warn'); return; }
             subir(baseUrl + 'Subir', o.solicitudId, f).then(function (r) {
-                CAF.aviso(r.success ? 'Documento adjuntado.' : errorDe(r), r.success ? undefined : 'warn'); recargar();
+                // D-288: si Google Drive no respondió, el servidor lo avisa en el mensaje y el documento queda guardado en la base
+                CAF.aviso(r.success ? (r.provisional ? r.message : 'Documento adjuntado.') : errorDe(r), (r.success && !r.provisional) ? undefined : 'warn'); recargar();
             });
         });
         recargar();

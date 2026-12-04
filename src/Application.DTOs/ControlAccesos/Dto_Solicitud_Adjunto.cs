@@ -27,6 +27,9 @@ public sealed class Dto_Solicitud_Adjunto_Contenido
     public string Extension { get; set; } = string.Empty;
     public long Tamano_Bytes { get; set; }
     public byte[] Contenido { get; set; } = Array.Empty<byte>();
+    /// <summary>D-288: BD (el contenido viene en Contenido) o DRIVE (Contenido vacío: se lee de Drive con Drive_Archivo_Id).</summary>
+    public string Almacen { get; set; } = "BD";
+    public string? Drive_Archivo_Id { get; set; }
 }
 
 public sealed class Dto_Correo_Adjunto
@@ -35,4 +38,7 @@ public sealed class Dto_Correo_Adjunto
     public string Nombre_Archivo { get; set; } = string.Empty;
     public string Extension { get; set; } = string.Empty;
     public byte[] Contenido { get; set; } = Array.Empty<byte>();
+    /// <summary>D-288: BD (el contenido viene en Contenido) o DRIVE (Contenido vacío: se lee de Drive con Drive_Archivo_Id).</summary>
+    public string Almacen { get; set; } = "BD";
+    public string? Drive_Archivo_Id { get; set; }
 }

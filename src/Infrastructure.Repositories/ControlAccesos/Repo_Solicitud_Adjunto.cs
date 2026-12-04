@@ -78,7 +78,7 @@ public sealed class Repo_Solicitud_Adjunto : RepoHelpers, IRepo_Solicitud_Adjunt
                 {
                     ID_Solicitud_Adjunto = RdLong(rd, "ID_Solicitud_Adjunto"), ID_Solicitud = RdLong(rd, "ID_Solicitud"),
                     Nombre_Archivo = RdStr(rd, "Nombre_Archivo"), Extension = RdStr(rd, "Extension"),
-                    Tamano_Bytes = RdLong(rd, "Tamano_Bytes"), Contenido = RdBytes(rd, "Contenido"),
+                    Tamano_Bytes = RdLong(rd, "Tamano_Bytes"), Contenido = RdBytes(rd, "Contenido"), Almacen = RdStr(rd, "Almacen"), Drive_Archivo_Id = RdStrN(rd, "Drive_Archivo_Id"),
                 }, ct);
             return Result<Dto_Solicitud_Adjunto_Contenido?>.Ok(d);
         }
@@ -98,7 +98,7 @@ public sealed class Repo_Solicitud_Adjunto : RepoHelpers, IRepo_Solicitud_Adjunt
                 rd => new Dto_Correo_Adjunto
                 {
                     ID_Solicitud_Adjunto = RdLong(rd, "ID_Solicitud_Adjunto"), Nombre_Archivo = RdStr(rd, "Nombre_Archivo"),
-                    Extension = RdStr(rd, "Extension"), Contenido = RdBytes(rd, "Contenido"),
+                    Extension = RdStr(rd, "Extension"), Contenido = RdBytes(rd, "Contenido"), Almacen = RdStr(rd, "Almacen"), Drive_Archivo_Id = RdStrN(rd, "Drive_Archivo_Id"),
                 }, ct);
             return Result<List<Dto_Correo_Adjunto>>.Ok(lista);
         }

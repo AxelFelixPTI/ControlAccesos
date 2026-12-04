@@ -11,9 +11,10 @@ namespace Application.Services.ControlAccesos;
 public sealed class Srv_Solicitud_Adjunto : ISrv_Solicitud_Adjunto
 {
     private readonly IRepo_Solicitud_Adjunto _repo;
+    private readonly ISrv_Archivo _archivos;
     private readonly ILogger<Srv_Solicitud_Adjunto> _logger;
 
-    public Srv_Solicitud_Adjunto(IRepo_Solicitud_Adjunto repo, ILogger<Srv_Solicitud_Adjunto> logger) { _repo = repo; _logger = logger; }
+    public Srv_Solicitud_Adjunto(IRepo_Solicitud_Adjunto repo, ISrv_Archivo archivos, ILogger<Srv_Solicitud_Adjunto> logger) { _repo = repo; _archivos = archivos; _logger = logger; }
 
     public async Task<Result<long>> AgregarAsync(long solicitudId, string nombreArchivo, byte[] contenido, long usuarioId, CancellationToken ct = default)
     {
@@ -22,8 +23,18 @@ public sealed class Srv_Solicitud_Adjunto : ISrv_Solicitud_Adjunto
             return Result<long>.Validation("Datos inválidos.", new[] { new ResultError("Archivo", error) });
         try
         {
-            var sp = await _repo.AgregarAsync(solicitudId, nombre, ValidadorAdjuntos.TipoContenido(ext), contenido, usuarioId, ct).ConfigureAwait(false);
-            return sp.Ok ? Result<long>.Ok(sp.Data!, sp.Mensaje) : Result<long>.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+            var tipo = ValidadorAdjuntos.TipoContenido(ext);
+            var sp = await _repo.AgregarAsync(solicitudId, nombre, tipo, contenido, usuarioId, ct).ConfigureAwait(false);
+            if (!sp.Ok) return Result<long>.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+            // D-288: ya está a salvo en la base; si Drive está activo se intenta pasarlo allí y, si no se puede, se avisa (queda provisional)
+            var mensaje = sp.Mensaje;
+            if (_archivos.DriveActivo)
+            {
+                var enDrive = await _archivos.PasarADriveAsync(OrigenArchivo.Adjunto, sp.Data!, CarpetasArchivos.Adjuntos,
+                    Srv_Archivo.NombreEnDrive("S" + solicitudId, sp.Data!, nombre), tipo, contenido, usuarioId, ct).ConfigureAwait(false);
+                if (!enDrive) mensaje = $"{mensaje} {AvisoArchivo.Provisional}";
+            }
+            return Result<long>.Ok(sp.Data!, mensaje);
         }
         catch (Exception ex)
         {
@@ -49,9 +60,30 @@ public sealed class Srv_Solicitud_Adjunto : ISrv_Solicitud_Adjunto
     public Task<Result<List<Dto_Solicitud_Adjunto>>> ListarAsync(long usuarioId, long solicitudId, CancellationToken ct = default)
         => _repo.ListarAsync(usuarioId, solicitudId, ct);
 
-    public Task<Result<Dto_Solicitud_Adjunto_Contenido?>> ObtenerAsync(long usuarioId, long adjuntoId, CancellationToken ct = default)
-        => _repo.ObtenerAsync(usuarioId, adjuntoId, ct);
+    public async Task<Result<Dto_Solicitud_Adjunto_Contenido?>> ObtenerAsync(long usuarioId, long adjuntoId, CancellationToken ct = default)
+    {
+        var r = await _repo.ObtenerAsync(usuarioId, adjuntoId, ct).ConfigureAwait(false);
+        if (!r.Success || r.Data is null) return r;
+        try { r.Data.Contenido = await _archivos.LeerAsync(r.Data.Almacen, r.Data.Drive_Archivo_Id, r.Data.Contenido, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "ADJUNTO_OBTENER ID={ID}: no se pudo leer de Drive", adjuntoId);
+            return Result<Dto_Solicitud_Adjunto_Contenido?>.Fail("No se pudo leer el documento desde Google Drive. Intente de nuevo en unos minutos.");
+        }
+        return r;
+    }
 
-    public Task<Result<List<Dto_Correo_Adjunto>>> CorreoAsync(long usuarioId, long solicitudId, CancellationToken ct = default)
-        => _repo.CorreoAsync(usuarioId, solicitudId, ct);
+    public async Task<Result<List<Dto_Correo_Adjunto>>> CorreoAsync(long usuarioId, long solicitudId, CancellationToken ct = default)
+    {
+        var r = await _repo.CorreoAsync(usuarioId, solicitudId, ct).ConfigureAwait(false);
+        if (!r.Success || r.Data is null) return r;
+        try { foreach (var d in r.Data) d.Contenido = await _archivos.LeerAsync(d.Almacen, d.Drive_Archivo_Id, d.Contenido, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // el correo no sale sin sus documentos: el procesador reintenta (MaxIntentos)
+            _logger.LogError(ex, "ADJUNTO_CORREO Solicitud ID={ID}: no se pudo leer de Drive", solicitudId);
+            return Result<List<Dto_Correo_Adjunto>>.Fail("No se pudieron leer los documentos desde Google Drive.");
+        }
+        return r;
+    }
 }

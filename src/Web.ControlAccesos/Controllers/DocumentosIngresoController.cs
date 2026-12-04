@@ -8,6 +8,7 @@
 
 using System.Globalization;
 using Application.Contracts.ControlAccesos;
+using Application.DTOs.ControlAccesos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Results;
@@ -115,7 +116,7 @@ public sealed class DocumentosIngresoController : Controller
             bytes = ms.ToArray();
         }
         var r = await _doc.AgregarAsync(sede.Value, f, tipo ?? string.Empty, archivo.FileName, bytes, Ids(personas), User.UsuarioId(), ct);
-        return Json(new { success = r.Success, message = r.Message, errors = Errores(r), id = r.Success ? r.Data : 0 });
+        return Json(new { success = r.Success, message = r.Message, provisional = r.Success && AvisoArchivo.EsProvisional(r.Message), errors = Errores(r), id = r.Success ? r.Data : 0 });
     }
 
     [HttpPost, ValidateAntiForgeryToken, ExigirPermiso(PermSubir)]

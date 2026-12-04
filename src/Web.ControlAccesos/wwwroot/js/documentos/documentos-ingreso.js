@@ -104,12 +104,13 @@
             cola.appendChild(el('div', { class: 'di-doc' }, [el('b', { text: f.name }), ' (' + tam(f.size) + ') ', est, barra]));
             return { f: f, barra: barra, est: est };
         });
-        var buenos = 0, cadena = Promise.resolve(), fallidos = [];
+        var buenos = 0, provisionales = 0, cadena = Promise.resolve(), fallidos = [];
         filas.forEach(function (fl) {
             cadena = cadena.then(function () {
                 fl.est.textContent = 'Subiendo…';
                 return enviar(fl.f, tipo.value, ids, fl.barra).then(function (r) {
-                    if (r.success) { buenos++; fl.barra.firstChild.style.width = '100%'; fl.est.textContent = 'Listo'; }
+                    // D-288: si Google Drive no respondió, el archivo quedó a salvo en la base y se traslada después
+                    if (r.success) { buenos++; fl.barra.firstChild.style.width = '100%'; if (r.provisional) { provisionales++; fl.est.textContent = 'Listo (guardado provisionalmente en la base)'; } else fl.est.textContent = 'Listo'; }
                     else { fl.barra.classList.add('err'); fl.est.textContent = errores(r); fallidos.push(fl.f); }
                 });
             });
@@ -117,6 +118,7 @@
         cadena.then(function () {
             btnS.disabled = false; archivos = fallidos; pintarArchivos();
             if (buenos) { CAF.aviso(buenos + ' documento(s) subido(s).'); cargar(); }
+            if (provisionales) CAF.aviso('Google Drive no respondió: ' + provisionales + ' documento(s) quedaron guardados provisionalmente en la base y se trasladarán a Drive más adelante.', 'warn');
             if (!fallidos.length) setTimeout(function () { cola.textContent = ''; }, 2500);
         });
     }

@@ -102,7 +102,7 @@ public sealed class Repo_Documento_Ingreso : RepoHelpers, IRepo_Documento_Ingres
                 rd => new Dto_Documento_Ingreso_Contenido
                 {
                     ID_Documento_Ingreso = RdLong(rd, "ID_Documento_Ingreso"), Nombre_Archivo = RdStr(rd, "Nombre_Archivo"),
-                    Extension = RdStr(rd, "Extension"), Tamano_Bytes = RdLong(rd, "Tamano_Bytes"), Contenido = RdBytes(rd, "Contenido"),
+                    Extension = RdStr(rd, "Extension"), Tamano_Bytes = RdLong(rd, "Tamano_Bytes"), Contenido = RdBytes(rd, "Contenido"), Almacen = RdStr(rd, "Almacen"), Drive_Archivo_Id = RdStrN(rd, "Drive_Archivo_Id"),
                 }, ct);
             return Result<Dto_Documento_Ingreso_Contenido?>.Ok(d);
         }

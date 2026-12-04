@@ -11,9 +11,10 @@ namespace Application.Services.ControlAccesos;
 public sealed class Srv_Documento_Ingreso : ISrv_Documento_Ingreso
 {
     private readonly IRepo_Documento_Ingreso _repo;
+    private readonly ISrv_Archivo _archivos;
     private readonly ILogger<Srv_Documento_Ingreso> _logger;
 
-    public Srv_Documento_Ingreso(IRepo_Documento_Ingreso repo, ILogger<Srv_Documento_Ingreso> logger) { _repo = repo; _logger = logger; }
+    public Srv_Documento_Ingreso(IRepo_Documento_Ingreso repo, ISrv_Archivo archivos, ILogger<Srv_Documento_Ingreso> logger) { _repo = repo; _archivos = archivos; _logger = logger; }
 
     private static string? Ids(IEnumerable<long>? ids)
     {
@@ -32,7 +33,16 @@ public sealed class Srv_Documento_Ingreso : ISrv_Documento_Ingreso
         {
             var tc = ext == "pdf" ? "application/pdf" : ext == "png" ? "image/png" : "image/jpeg";
             var sp = await _repo.AgregarAsync(sedeId, fecha.Date, tipo!, nombre, tc, contenido, ids, usuarioId, ct).ConfigureAwait(false);
-            return sp.Ok ? Result<long>.Ok(sp.Data!, sp.Mensaje) : Result<long>.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+            if (!sp.Ok) return Result<long>.Fail(sp.Mensaje, MapeoSp.Codigo(sp.Codigo));
+            // D-288: ya está a salvo en la base; si Drive está activo se intenta pasarlo allí y, si no se puede, se avisa (queda provisional)
+            var mensaje = sp.Mensaje;
+            if (_archivos.DriveActivo)
+            {
+                var enDrive = await _archivos.PasarADriveAsync(OrigenArchivo.DocIngreso, sp.Data!, CarpetasArchivos.DocumentosIngreso,
+                    Srv_Archivo.NombreEnDrive("F" + fecha.Date.ToString("yyyyMMdd"), sp.Data!, nombre), tc, contenido, usuarioId, ct).ConfigureAwait(false);
+                if (!enDrive) mensaje = $"{mensaje} {AvisoArchivo.Provisional}";
+            }
+            return Result<long>.Ok(sp.Data!, mensaje);
         }
         catch (Exception ex)
         {
@@ -69,8 +79,18 @@ public sealed class Srv_Documento_Ingreso : ISrv_Documento_Ingreso
     public Task<Result<List<Dto_Documento_Ingreso_Busqueda>>> BuscarAsync(long usuarioId, long sedeId, DateTime? desde, DateTime? hasta, string? texto, CancellationToken ct = default)
         => _repo.BuscarAsync(usuarioId, sedeId, desde?.Date, hasta?.Date, string.IsNullOrWhiteSpace(texto) ? null : texto.Trim(), ct);
 
-    public Task<Result<Dto_Documento_Ingreso_Contenido?>> ObtenerAsync(long usuarioId, long documentoId, CancellationToken ct = default)
-        => _repo.ObtenerAsync(usuarioId, documentoId, ct);
+    public async Task<Result<Dto_Documento_Ingreso_Contenido?>> ObtenerAsync(long usuarioId, long documentoId, CancellationToken ct = default)
+    {
+        var r = await _repo.ObtenerAsync(usuarioId, documentoId, ct).ConfigureAwait(false);
+        if (!r.Success || r.Data is null) return r;
+        try { r.Data.Contenido = await _archivos.LeerAsync(r.Data.Almacen, r.Data.Drive_Archivo_Id, r.Data.Contenido, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "DOC_INGRESO_OBTENER ID={ID}: no se pudo leer de Drive", documentoId);
+            return Result<Dto_Documento_Ingreso_Contenido?>.Fail("No se pudo leer el documento desde Google Drive. Intente de nuevo en unos minutos.");
+        }
+        return r;
+    }
 
     public Task<Result<List<Dto_Documento_Ingreso_Persona>>> PersonasDiaAsync(long usuarioId, long sedeId, DateTime fecha, string? texto, bool soloConEquipos, CancellationToken ct = default)
         => _repo.PersonasDiaAsync(usuarioId, sedeId, fecha.Date, string.IsNullOrWhiteSpace(texto) ? null : texto.Trim(), soloConEquipos, ct);

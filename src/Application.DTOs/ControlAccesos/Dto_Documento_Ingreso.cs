@@ -21,6 +21,9 @@ public sealed class Dto_Documento_Ingreso_Contenido
     public string Extension { get; set; } = string.Empty;
     public long Tamano_Bytes { get; set; }
     public byte[] Contenido { get; set; } = Array.Empty<byte>();
+    /// <summary>D-288: BD (el contenido viene en Contenido) o DRIVE (Contenido vacío: se lee de Drive con Drive_Archivo_Id).</summary>
+    public string Almacen { get; set; } = "BD";
+    public string? Drive_Archivo_Id { get; set; }
 }
 
 /// <summary>D-265: persona que ingresó ese día (autocompletar). Documentos = cuántos documentos tiene ese día.</summary>

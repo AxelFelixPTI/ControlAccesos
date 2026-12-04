@@ -8,6 +8,7 @@
 <div class="stack" id="caf-catalogos" data-url-listar="@Url.Action("Listar", "Catalogos")" data-url-sedes="@Url.Action("Sedes", "Catalogos")" data-url-guardar="@Url.Action("Guardar", "Catalogos")"
      data-url-al-listar="@Url.Action("Listar", "AlmacenEmpresa")" data-url-al-guardar="@Url.Action("Guardar", "AlmacenEmpresa")"
      data-url-pa-listar="@Url.Action("Listar", "Parametros")" data-url-pa-guardar="@Url.Action("Guardar", "Parametros")" data-url-pa-impacto="@Url.Action("Impacto", "Parametros")"
+     data-url-ar-resumen="@Url.Action("Resumen", "Archivos")" data-url-ar-trasladar="@Url.Action("Trasladar", "Archivos")"
      data-url-ck-listar="@Url.Action("Listar", "ChecklistPorteria")" data-url-ck-guardar="@Url.Action("Guardar", "ChecklistPorteria")"
      data-url-tp-listar="@Url.Action("Listar", "TiposIngreso")" data-url-tp-guardar="@Url.Action("Guardar", "TiposIngreso")"
      data-url-sub-listar="@Url.Action("Subtipos", "TiposIngreso")" data-url-sub-guardar="@Url.Action("SubtipoGuardar", "TiposIngreso")"
@@ -90,6 +91,28 @@
 
     }
 
+    @if (esAdmin)
+    {
+    <section class="card" id="caf-archivos">
+        <div class="card-hd">
+            <div>
+                <h3>Archivos y Google Drive</h3>
+                <p class="small muted" id="ar-estado">Cargando...</p>
+            </div>
+            <div class="fila">
+                <button type="button" class="btn" id="ar-trasladar" hidden>Trasladar a Drive</button>
+            </div>
+        </div>
+        <div class="tw">
+            <table class="tabla">
+                <thead><tr><th class="stk">Archivos</th><th>En la base de datos</th><th>En Google Drive</th></tr></thead>
+                <tbody id="ar-filas"><tr><td colspan="3" class="vacio">Cargando...</td></tr></tbody>
+            </table>
+        </div>
+        <p class="small muted" id="ar-resultado"></p>
+    </section>
+
+    }
     <section class="card" id="caf-parametros">
         <div class="card-hd">
             <div>
@@ -152,3 +175,4 @@
 <script src="~/js/catalogos/checklist.js" asp-append-version="true"></script>
 <script src="~/js/catalogos/almacen.js" asp-append-version="true"></script>
 <script src="~/js/catalogos/parametros.js" asp-append-version="true"></script>
+<script src="~/js/catalogos/archivos.js" asp-append-version="true"></script>
