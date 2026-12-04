@@ -20,3 +20,6 @@ Ver D-288 en `DECISIONES_ARRANQUE.md`. Suites SQL en verde (ESCRITURA 1058/1058;
 - Si la carpeta de la solicitud ya existe, solo se agrega el archivo; si cambió la empresa o las fechas, se renombra.
 - Para aplicarlo en una base existente: `restaurar_bd.ps1 -SoloRutinas` (función nueva `ERP_CAF_ARCHIVO_CARPETA_SOLICITUD`; sin script nuevo).
 - Probado: compilación, nombres en PostgreSQL y Drive real (reutiliza y renombra). Falta: correo con adjuntos en Drive, documentos de ingreso en navegador, ESCRITURA en base limpia.
+
+## Ajuste D-288c · Visor de documentos
+- Botón «Ver» en adjuntos y documentos de ingreso: PDF e imágenes se previsualizan (anterior/siguiente, abrir en otra pestaña, descargar); Word/Excel solo se descargan. Sin cambios de base de datos.

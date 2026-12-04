@@ -165,7 +165,11 @@
     }
 
     function acciones(x) {
-        var a = [CAF.btn({ href: d.urlDescargar + '?id=' + x.id, icono: 'descargar', texto: 'Descargar', clase: 'btn-sm' })];
+        function ficha(y) { return { nombre: y.nombre, urlVer: d.urlDescargar + '?enLinea=true&id=' + y.id, urlDescargar: d.urlDescargar + '?id=' + y.id }; }
+        var a = [CAF.btn({ icono: 'ver', texto: 'Ver', clase: 'btn-sm', onclick: function () {
+                     var k = docs.indexOf(x); if (k < 0) CAF.visor([ficha(x)], 0); else CAF.visor(docs.map(ficha), k);
+                 } }),
+                 CAF.btn({ href: d.urlDescargar + '?id=' + x.id, icono: 'descargar', texto: 'Descargar', clase: 'btn-sm' })];
         if (puede && x.puedeModificar) {
             a.push(CAF.btn({ icono: 'editar', texto: 'Cambiar personas', clase: 'btn-sm', onclick: function () { cambiarPersonas(x); } }));
             a.push(CAF.btn({ icono: 'cancelar', texto: 'Retirar', clase: 'btn-sm btn-danger-o', onclick: function () { quitar(x); } }));

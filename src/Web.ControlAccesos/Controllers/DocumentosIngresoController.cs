@@ -134,12 +134,20 @@ public sealed class DocumentosIngresoController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Descargar(long id, CancellationToken ct)
+    public async Task<IActionResult> Descargar(long id, bool enLinea, CancellationToken ct)
     {
         var r = await _doc.ObtenerAsync(User.UsuarioId(), id, ct);
         if (!r.Success || r.Data is null) return NotFound();
         var tipo = r.Data.Extension.ToLowerInvariant() switch { "pdf" => "application/pdf", "png" => "image/png", _ => "image/jpeg" };
         Response.Headers["X-Content-Type-Options"] = "nosniff";
+        // Vista previa en el visor (PDF en un marco de la misma página, imágenes en <img>)
+        if (enLinea)
+        {
+            Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+            Response.Headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'self'";
+            Response.Headers["Content-Disposition"] = "inline";
+            return File(r.Data.Contenido, tipo);
+        }
         return File(r.Data.Contenido, tipo, r.Data.Nombre_Archivo);
     }
 

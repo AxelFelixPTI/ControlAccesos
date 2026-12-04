@@ -238,5 +238,70 @@ var CAF = (function () {
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', decorar); else decorar();
 
-    return { el: el, pedir: pedir, aviso: aviso, modal: modal, autoRefrescar: autoRefrescar, icono: icono, btn: btn, rotular: rotular };
+    // ── Visor de documentos ─────────────────────────────────────────────────────────────────────
+    // CAF.visor(lista, indice): lista = [{ nombre, ext, urlVer (se abre en línea), urlDescargar }]. PDF con el visor del navegador (trae sus propios
+    // zoom y páginas); imágenes con zoom propio; Word/Excel no se pueden mostrar: solo se ofrece descargar. Anterior/siguiente, abrir en otra pestaña y descargar.
+    var EXT_PDF = { pdf: 1 }, EXT_IMG = { png: 1, jpg: 1, jpeg: 1 };
+    function extDe(d) { return String(d.ext || (d.nombre || '').split('.').pop() || '').toLowerCase(); }
+    function sePuedeVer(d) { var e = extDe(d); return !!(EXT_PDF[e] || EXT_IMG[e]); }
+    function visor(lista, indice) {
+        if (!lista || !lista.length) return null;
+        var i = Math.min(Math.max(indice || 0, 0), lista.length - 1), zoom = 1, previo = document.activeElement;
+        var fondo = el('div', { class: 'modal-back visor-back' });
+        var caja = el('div', { class: 'modal visor', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Visor de documentos' });
+        var titulo = el('h3', { class: 'visor-t' }), contador = el('span', { class: 'visor-c' });
+        var area = el('div', { class: 'visor-area' }), barra = el('div', { class: 'visor-bar' });
+        function cerrar() { document.removeEventListener('keydown', tecla); if (fondo.parentNode) fondo.parentNode.removeChild(fondo); if (previo && previo.focus) previo.focus(); }
+        function tecla(ev) {
+            if (ev.key === 'Escape') cerrar();
+            else if (ev.key === 'ArrowLeft' && i > 0) { i--; pintar(); }
+            else if (ev.key === 'ArrowRight' && i < lista.length - 1) { i++; pintar(); }
+        }
+        function boton(texto, fn, extra) { return el('button', { type: 'button', class: 'btn btn-sm' + (extra ? ' ' + extra : ''), text: texto, onclick: fn }); }
+        function pintar() {
+            var d = lista[i], e = extDe(d); zoom = 1;
+            titulo.textContent = d.nombre || 'Documento';
+            contador.textContent = lista.length > 1 ? (i + 1) + ' de ' + lista.length : '';
+            area.textContent = ''; barra.textContent = '';
+            var img = null;
+            function aplicarZoom(z, ancho) {
+                if (!img) return;
+                zoom = Math.min(4, Math.max(0.25, z));
+                img.style.width = ancho ? '100%' : Math.round(zoom * 100) + '%';
+            }
+            if (lista.length > 1) {
+                var ant = boton('‹', function () { i--; pintar(); }), sig = boton('›', function () { i++; pintar(); });
+                ant.disabled = i === 0; sig.disabled = i === lista.length - 1; ant.setAttribute('aria-label', 'Anterior'); sig.setAttribute('aria-label', 'Siguiente');
+                barra.appendChild(ant); barra.appendChild(sig);
+            }
+            if (EXT_IMG[e]) {
+                img = el('img', { class: 'visor-img', alt: d.nombre || '', src: d.urlVer });
+                area.appendChild(el('div', { class: 'visor-scroll' }, [img]));
+                barra.appendChild(boton('−', function () { aplicarZoom(zoom - 0.25); }));
+                barra.appendChild(boton('+', function () { aplicarZoom(zoom + 0.25); }));
+                barra.appendChild(boton('Ajustar al ancho', function () { aplicarZoom(1, true); }));
+                aplicarZoom(1, true);
+            } else if (EXT_PDF[e]) {
+                area.appendChild(el('iframe', { class: 'visor-pdf', title: d.nombre || 'Documento', src: d.urlVer }));
+            } else {
+                area.appendChild(el('div', { class: 'visor-nover' }, [
+                    el('p', { text: 'Este tipo de archivo (' + (e ? e.toUpperCase() : 'sin extensión') + ') no se puede previsualizar en el navegador.' }),
+                    el('p', { class: 'field-h', text: 'Descárguelo para abrirlo con su programa.' })]));
+            }
+            barra.appendChild(el('span', { class: 'visor-esp' }));
+            if (sePuedeVer(d)) barra.appendChild(el('a', { class: 'btn btn-sm', href: d.urlVer, target: '_blank', rel: 'noopener', text: 'Abrir en otra pestaña' }));
+            barra.appendChild(el('a', { class: 'btn btn-sm btn-primary', href: d.urlDescargar, text: 'Descargar' }));
+            barra.appendChild(boton('Cerrar', cerrar));
+        }
+        caja.appendChild(el('div', { class: 'modal-h' }, [el('div', { class: 'visor-th' }, [titulo, contador]), el('button', { type: 'button', class: 'btn btn-icon', 'aria-label': 'Cerrar', text: '×', onclick: cerrar })]));
+        caja.appendChild(barra); caja.appendChild(area);
+        fondo.appendChild(caja);
+        fondo.addEventListener('mousedown', function (ev) { if (ev.target === fondo) cerrar(); });
+        document.addEventListener('keydown', tecla);
+        document.body.appendChild(fondo);
+        pintar();
+        return { cerrar: cerrar };
+    }
+
+    return { el: el, pedir: pedir, aviso: aviso, modal: modal, autoRefrescar: autoRefrescar, icono: icono, btn: btn, rotular: rotular, visor: visor, sePuedeVer: sePuedeVer };
 })();

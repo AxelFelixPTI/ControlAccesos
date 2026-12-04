@@ -96,8 +96,10 @@ var ADJ = (function () {
             if (!r.success) { caja.appendChild(el('p', { class: 'field-e', text: r.message || 'No se pudieron leer los documentos.' })); return; }
             cantidad = r.data.length;
             var ul = el('ul', { class: 'plist' });
-            r.data.forEach(function (a) {
-                var acc = [CAF.btn({ icono: 'descargar', texto: 'Descargar', clase: 'btn-sm', href: baseUrl + 'Descargar?id=' + a.id })];
+            var docs = r.data.map(function (a) { return { nombre: a.nombre, urlVer: baseUrl + 'Descargar?enLinea=true&id=' + a.id, urlDescargar: baseUrl + 'Descargar?id=' + a.id }; });
+            r.data.forEach(function (a, n) {
+                var acc = [CAF.btn({ icono: 'ver', texto: 'Ver', clase: 'btn-sm', onclick: function () { CAF.visor(docs, n); } }),
+                           CAF.btn({ icono: 'descargar', texto: 'Descargar', clase: 'btn-sm', href: baseUrl + 'Descargar?id=' + a.id })];
                 if (a.puedeQuitar) acc.push(CAF.btn({ icono: 'papelera', texto: 'Retirar', clase: 'btn-sm btn-danger-o', onclick: function () { quitar(a); } }));
                 ul.appendChild(el('li', {}, [el('div', { class: 'plist-m' }, [el('div', { class: 'pn', text: a.nombre }), el('div', { class: 'field-h', text: tamano(a.tamano) + ' · ' + a.fecha })]), el('div', { class: 'acc' }, acc)]));
             });

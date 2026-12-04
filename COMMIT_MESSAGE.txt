@@ -1,9 +1,8 @@
-D-288b: subcarpeta de Drive por solicitud (adjuntos) y por dia (documentos de ingreso)
+D-288c: visor de documentos (vista previa de PDF e imagenes)
 
-- Adjuntos en Adjuntos/SOL-xxxxx - Empresa - Tipo - fecha (o intervalo de dias en contratista); si la carpeta existe solo se agrega el archivo
-- La carpeta se identifica por propiedad de Drive (caf_clave) y se renombra si cambian empresa o fechas
-- SP ERP_CAF_ARCHIVO_CARPETA_SOLICITUD; CarpetaDestino reemplaza al texto de carpeta en IAlmacenArchivos/ISrv_Archivo
-- El traslado del administrador tambien usa las subcarpetas
-- 2 pruebas nuevas en ESCRITURA; docs D-288b, WORKING_CONTEXT, PENDIENTES, LEEME
+- CAF.visor en caf.js + estilos: anterior/siguiente, abrir en otra pestana, descargar
+- Boton Ver en adjuntos de solicitud y en documentos de ingreso
+- Descargar acepta enLinea=true; solo esa respuesta se puede enmarcar (misma origen)
+- Word/Excel: el visor indica que no se pueden previsualizar y ofrece descargar
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

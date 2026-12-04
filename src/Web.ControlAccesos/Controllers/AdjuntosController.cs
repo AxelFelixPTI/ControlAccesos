@@ -94,12 +94,21 @@ public sealed class AdjuntosController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Descargar(long id, CancellationToken ct)
+    public async Task<IActionResult> Descargar(long id, bool enLinea, CancellationToken ct)
     {
         var r = await _adj.ObtenerAsync(User.UsuarioId(), id, ct);
         if (!r.Success || r.Data is null) return NotFound();
         Response.Headers["X-Content-Type-Options"] = "nosniff";
-        return File(r.Data.Contenido, ValidadorAdjuntos.TipoContenido(r.Data.Extension), r.Data.Nombre_Archivo);
+        var tipo = ValidadorAdjuntos.TipoContenido(r.Data.Extension);
+        // Vista previa: solo PDF (se muestra en un marco de la misma página, por eso se permite enmarcar esta respuesta y nada más)
+        if (enLinea && r.Data.Extension.Equals("pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+            Response.Headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'self'";
+            Response.Headers["Content-Disposition"] = "inline";
+            return File(r.Data.Contenido, tipo);
+        }
+        return File(r.Data.Contenido, tipo, r.Data.Nombre_Archivo);
     }
 }
 

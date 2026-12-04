@@ -225,11 +225,13 @@
             if (!r.success || !(r.data || []).length) { c.hidden = true; return; }
             c.hidden = false;
             c.appendChild(el('h3', { text: 'Documentos de ingreso' }));
-            c.appendChild(el('ul', { class: 'hist' }, r.data.map(function (x) {
+            var fichas = r.data.map(function (y) { return { nombre: y.nombre, urlVer: d.urlDocIngresoDescargar + '?enLinea=true&id=' + y.id, urlDescargar: d.urlDocIngresoDescargar + '?id=' + y.id }; });
+            c.appendChild(el('ul', { class: 'hist' }, r.data.map(function (x, n) {
                 return el('li', {}, [el('span', { class: 'hist-t', text: x.fecha }), el('span', { class: 'stack' }, [
                     el('span', {}, [el('b', { text: x.nombre }), ' · ' + legible(x.tipo) + (x.por ? ' — ' + x.por : '')]),
                     el('span', { class: 'ah-n', text: 'Personas: ' + x.personas.join('; ') }),
-                    CAF.btn({ href: d.urlDocIngresoDescargar + '?id=' + x.id, icono: 'descargar', texto: 'Descargar', clase: 'btn-sm' })])]);
+                    el('span', { class: 'acc' }, [CAF.btn({ icono: 'ver', texto: 'Ver', clase: 'btn-sm', onclick: function () { CAF.visor(fichas, n); } }),
+                        CAF.btn({ href: d.urlDocIngresoDescargar + '?id=' + x.id, icono: 'descargar', texto: 'Descargar', clase: 'btn-sm' })])])]);
             })));
         });
     }
